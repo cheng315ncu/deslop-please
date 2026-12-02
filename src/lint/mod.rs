@@ -133,7 +133,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(shallow::check(model, &graph, scope));
     diagnostics.extend(layout::check(model, scope));
     diagnostics.extend(pass_through_chain::check(model, scope));
-    diagnostics.sort_by(|a, b| a.lint.cmp(&b.lint).then_with(|| a.key.cmp(&b.key)));
+    diagnostics.sort_by(|a, b| (a.lint, &a.key, &a.location).cmp(&(b.lint, &b.key, &b.location)));
     diagnostics
 }
 

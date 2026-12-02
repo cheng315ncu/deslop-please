@@ -79,10 +79,10 @@ impl Resolver {
         item: ItemId,
         callee: &CalleeExpr,
     ) -> Option<ItemId> {
+        let env = self.local_env(index, decl, item);
         match callee {
-            CalleeExpr::Path(segments) => self.resolve_path(module, segments),
+            CalleeExpr::Path(segments) => self.resolve_path_in_env(module, &env, segments),
             CalleeExpr::Method { receiver, method } => {
-                let env = self.local_env(index, decl, item);
                 let crate::treesitter::resolve::local_types::ReceiverTarget::Type(ty) =
                     self.eval_receiver(module, &env, receiver)?
                 else {
