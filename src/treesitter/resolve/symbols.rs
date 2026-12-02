@@ -98,6 +98,12 @@ impl Resolver {
                     .unwrap_or(default_owner);
                 let item = ItemId::new(self.items.len());
                 self.items.push(Item {
+                    works: decl
+                        .body_summary
+                        .as_ref()
+                        .is_some_and(|body| body.computes && body.forwarding_candidate.is_none()),
+                    line: decl.line,
+                    test: decl.is_test,
                     name: decl.name.clone(),
                     owner,
                     module: None,
@@ -789,6 +795,9 @@ impl Resolver {
             }
             let item = ItemId::new(self.items.len());
             self.items.push(Item {
+                works: false,
+                line: None,
+                test: node.test,
                 name: node.name.clone(),
                 owner: node.parent.unwrap_or(root),
                 module: Some(id),

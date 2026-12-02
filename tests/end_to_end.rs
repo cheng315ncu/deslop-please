@@ -504,7 +504,14 @@ fn a_shallow_module_stays_shallow_however_it_is_dressed_until_it_does_more_with_
         "some_free_functions",
         "free_functions",
     ] {
-        assert_eq!(variant_keys("shallow", Some(variant)), shallow, "{variant}");
+        assert_eq!(
+            variant_keys("shallow", Some(variant))
+                .into_iter()
+                .filter(|key| key.starts_with("shallow-module "))
+                .collect::<Vec<_>>(),
+            shallow,
+            "{variant}"
+        );
     }
     // `is_full` names the store only in its signature.
     let free = run(
@@ -515,7 +522,11 @@ fn a_shallow_module_stays_shallow_however_it_is_dressed_until_it_does_more_with_
         "= note: `Store` shows 9 functions: Store::new, contains, get, insert, is_full, \
          largest, remove, +2 more"
     ));
-    assert_eq!(variant_keys("shallow", Some("deep")), Vec::<String>::new());
+    assert!(
+        variant_keys("shallow", Some("deep"))
+            .iter()
+            .all(|key| !key.starts_with("shallow-module "))
+    );
 }
 
 #[test]
@@ -655,7 +666,11 @@ fn integration_test_submodules_named_after_a_library_module_do_not_make_it_shall
     )
     .unwrap();
     // Leaf module `src/queue.rs` is not judged by `shallow-module`.
-    assert_eq!(keys(&workspace), Vec::<String>::new());
+    assert!(
+        keys(&workspace)
+            .iter()
+            .all(|key| !key.starts_with("shallow-module "))
+    );
 
     // An integration test target declaring `mod queue;` with child module `part`
     // and an inline `mod helper` must not turn `src/queue.rs` into a parent
@@ -672,14 +687,24 @@ fn integration_test_submodules_named_after_a_library_module_do_not_make_it_shall
         "#[test]\nfn runs() { assert_eq!(clean::run(), super::helper::expected()); }\n",
     )
     .unwrap();
-    assert_eq!(keys(&workspace), Vec::<String>::new());
+    assert!(
+        keys(&workspace)
+            .iter()
+            .all(|key| !key.starts_with("shallow-module "))
+    );
 
     // Layout checks still apply to files inside `tests/queue/`.
     let long = "#[test]\nfn runs() { assert_eq!(clean::run(), super::helper::expected()); }\n"
         .to_owned()
         + &"\n".repeat(2000);
     std::fs::write(workspace.join("tests/queue/part.rs"), long).unwrap();
-    assert_eq!(keys(&workspace), ["long-file tests/queue/part.rs"]);
+    assert_eq!(
+        keys(&workspace)
+            .into_iter()
+            .filter(|key| !key.starts_with("feature-envy "))
+            .collect::<Vec<_>>(),
+        ["long-file tests/queue/part.rs"]
+    );
 }
 
 #[test]
@@ -1152,4 +1177,34 @@ fn outside_a_workspace_or_with_a_missing_language_reports_error() {
         "{}",
         unknown.stderr
     );
+}
+
+#[test]
+fn feature_envy_reports_a_stable_scoped_diagnostic() {
+    let fixture = "feature_envy";
+    let base = workspace(fixture, None, "feature-envy-base");
+    let key = "feature_envy::measure";
+    let reported = run_without_path(&base, &[fixture, "--json"]);
+    assert_eq!(reported.code, Some(1), "{}", reported.stderr);
+    let json: serde_json::Value = serde_json::from_str(&reported.stdout).unwrap();
+    assert_eq!(json["count"], 1);
+    let finding = &json["diagnostics"][0];
+    assert_eq!(finding["lint"], "feature-envy");
+    assert_eq!(finding["key"], key);
+    assert_eq!(finding["file"], "src/lib.rs");
+    assert_eq!(finding["line"], 7);
+
+    let text = run(&base, &[]);
+    assert_eq!(text.code, Some(1));
+    assert!(text.stdout.contains("feature-envy"));
+
+    let sarif = run(&base, &["--sarif"]);
+    let json: serde_json::Value = serde_json::from_str(&sarif.stdout).unwrap();
+    assert_eq!(json["runs"][0]["results"][0]["ruleId"], "feature-envy");
+
+    let unrelated = workspace(fixture, Some("unrelated"), "feature-envy-unrelated");
+    assert_eq!(keys(&unrelated), [format!("feature-envy {key}")]);
+
+    let fixed = workspace(fixture, Some("fix"), "feature-envy-fix");
+    assert!(keys(&fixed).is_empty());
 }
