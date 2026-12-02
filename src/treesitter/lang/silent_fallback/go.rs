@@ -10,7 +10,7 @@ fn declared_results<'a>(nodes: &[Node<'_>], source: &'a str) -> CallResults<'a> 
     nodes
         .iter()
         .filter_map(|node| {
-            if node.kind() != "function_declaration" {
+            if !matches!(node.kind(), "function_declaration" | "method_declaration") {
                 return None;
             }
             let name = text(node.child_by_field_name("name")?, source);
@@ -50,7 +50,14 @@ fn result<'a>(node: Node<'_>, known: &'a CallResults<'_>, source: &str) -> &'a [
         | "io.ReadAll" | "fmt.Fprintf" | "fmt.Fprintln" | "fmt.Fprint" => &[false, true],
         "os.WriteFile" | "os.Remove" | "os.RemoveAll" | "os.Mkdir" | "os.MkdirAll"
         | "os.Rename" | "json.Unmarshal" | "errors.New" | "fmt.Errorf" => &[true],
-        name => known.get(name).map_or(&[], Vec::as_slice),
+        name => known
+            .get(name)
+            .or_else(|| {
+                // A method declared in the file, called through any receiver.
+                let method = callee.child_by_field_name("field")?;
+                known.get(text(method, source))
+            })
+            .map_or(&[], Vec::as_slice),
     }
 }
 
@@ -135,6 +142,23 @@ fn error_guard<'a>(node: Node<'a>, known: &CallResults<'_>, source: &str) -> Opt
     node.child_by_field_name("consequence")
 }
 
+/// Whether the function around `node` returns nothing but an error.
+fn only_returns_error(node: Node<'_>, source: &str) -> bool {
+    let mut parent = node.parent();
+    while let Some(outer) = parent {
+        if matches!(
+            outer.kind(),
+            "function_declaration" | "method_declaration" | "func_literal"
+        ) {
+            return outer
+                .child_by_field_name("result")
+                .is_some_and(|result| text(result, source) == "error");
+        }
+        parent = outer.parent();
+    }
+    false
+}
+
 pub(super) fn find<'a>(nodes: &[Node<'a>], source: &str) -> Vec<Finding<'a>> {
     let known = declared_results(nodes, source);
     nodes
@@ -144,6 +168,10 @@ pub(super) fn find<'a>(nodes: &[Node<'a>], source: &str) -> Vec<Finding<'a>> {
                 return None;
             }
             let body = error_guard(node, &known, source)?;
+            if only_returns_error(node, source) {
+                // The literal is the error result itself, not substituted data.
+                return None;
+            }
             literal(returned(body)?).then_some((
                 node,
                 "fallback",

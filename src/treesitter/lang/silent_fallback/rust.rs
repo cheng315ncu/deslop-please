@@ -4,16 +4,36 @@ use tree_sitter::Node;
 
 use super::{Finding, children, literal, returned, text};
 
-fn declared_results<'a>(nodes: &[Node<'_>], source: &'a str) -> HashSet<&'a str> {
-    nodes
-        .iter()
-        .filter_map(|node| {
-            let result = node.child_by_field_name("return_type")?;
-            let name = node.child_by_field_name("name")?;
-            (node.kind() == "function_item" && result_type(text(result, source)))
-                .then(|| text(name, source))
-        })
-        .collect()
+/// The functions of a file that return a `Result`, and whether the file
+/// declares its own `parse` that does not, so `.parse()` may not be `str::parse`.
+struct Declared<'a> {
+    results: HashSet<&'a str>,
+    own_parse: bool,
+}
+
+fn declared_results<'a>(nodes: &[Node<'_>], source: &'a str) -> Declared<'a> {
+    let mut declared = Declared {
+        results: HashSet::new(),
+        own_parse: false,
+    };
+    for node in nodes {
+        if node.kind() != "function_item" {
+            continue;
+        }
+        let Some(name) = node.child_by_field_name("name") else {
+            continue;
+        };
+        let name = text(name, source);
+        let fallible = node
+            .child_by_field_name("return_type")
+            .is_some_and(|result| result_type(text(result, source)));
+        if fallible {
+            declared.results.insert(name);
+        } else if name == "parse" {
+            declared.own_parse = true;
+        }
+    }
+    declared
 }
 
 fn result_type(ty: &str) -> bool {
@@ -42,10 +62,16 @@ fn method<'a, 's>(node: Node<'a>, source: &'s str) -> Option<(Node<'a>, &'s str)
     ))
 }
 
-fn known_result(node: Node<'_>, names: &HashSet<&str>, source: &str) -> bool {
+fn known_result(node: Node<'_>, names: &Declared<'_>, source: &str) -> bool {
     if let Some((receiver, name)) = method(node, source) {
         return match name {
-            "parse" => true,
+            // `parse::<T>()` names its target, as only `str::parse` does.
+            "parse" => {
+                !names.own_parse
+                    || node
+                        .child_by_field_name("function")
+                        .is_some_and(|callee| callee.kind() == "generic_function")
+            }
             "map" | "map_err" | "and_then" | "or_else" | "inspect" | "inspect_err" => {
                 known_result(receiver, names, source)
             }
@@ -56,7 +82,7 @@ fn known_result(node: Node<'_>, names: &HashSet<&str>, source: &str) -> bool {
         let target = text(callee, source)
             .strip_prefix("std::")
             .unwrap_or_else(|| text(callee, source));
-        return names.contains(target)
+        return names.results.contains(target)
             || matches!(
                 target,
                 "Ok" | "Err"
@@ -73,6 +99,7 @@ fn known_result(node: Node<'_>, names: &HashSet<&str>, source: &str) -> bool {
                     | "from_utf8"
                     | "str::from_utf8"
                     | "String::from_utf8"
+                    | "env::var"
             );
     }
 
@@ -160,7 +187,7 @@ fn default_value(node: Node<'_>, source: &str) -> bool {
         .is_some_and(|args| children(args).is_empty())
 }
 
-fn erased_result(node: Node<'_>, known: &HashSet<&str>, source: &str) -> bool {
+fn erased_result(node: Node<'_>, known: &Declared<'_>, source: &str) -> bool {
     method(node, source).is_some_and(|(receiver, name)| match name {
         "ok" => known_result(receiver, known, source),
         "map" | "and_then" | "or_else" | "inspect" => erased_result(receiver, known, source),

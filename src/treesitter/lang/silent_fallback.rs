@@ -161,6 +161,7 @@ fn literal(node: Node<'_>) -> bool {
         | "int_literal"
         | "rune_literal"
         | "integer_literal"
+        | "boolean_literal"
         | "float_literal"
         | "char_literal"
         | "string_literal"
@@ -174,6 +175,7 @@ fn literal(node: Node<'_>) -> bool {
         "expression_list" => children(node).into_iter().all(literal),
         "composite_literal" => node.child_by_field_name("body").is_some_and(literal),
         "unary_expression" => children(node).into_iter().all(literal),
+        "parenthesized_expression" => matches!(&children(node)[..], [inner] if literal(*inner)),
         _ => false,
     }
 }
@@ -185,11 +187,17 @@ fn broad_python(node: Node<'_>, source: &str) -> bool {
         } else {
             exception
         };
-        matches!(exception.kind(), "tuple" | "list")
-            || matches!(
-                text(exception, source),
+        let broad = |name: Node<'_>| {
+            matches!(
+                text(name, source),
                 "Exception" | "BaseException" | "builtins.Exception" | "builtins.BaseException"
             )
+        };
+        if matches!(exception.kind(), "tuple" | "list") {
+            children(exception).into_iter().any(broad)
+        } else {
+            broad(exception)
+        }
     })
 }
 
@@ -215,7 +223,9 @@ fn handlers<'a>(nodes: &[Node<'a>], source: &str, lang: Language) -> Vec<Finding
                 _ => return None,
             };
             let value = if implicit { body } else { returned(body)? };
-            literal(value).then_some((
+            let undefined = matches!(value.kind(), "undefined" | "identifier")
+                && text(value, source) == "undefined";
+            (literal(value) || undefined).then_some((
                 site,
                 "fallback",
                 "A broad error handler substitutes a default value",

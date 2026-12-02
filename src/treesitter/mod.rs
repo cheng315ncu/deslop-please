@@ -74,10 +74,17 @@ pub fn build(
         .files
         .par_iter()
         .map(|file| {
-            let source = std::fs::read_to_string(&file.abs_path).unwrap_or_default();
-            frontend_of(&frontends, file.language).extract_file(file, &source, configuration)
+            // A file that discovery found but cannot be read as text would
+            // silently drop out of every check, so the run fails instead.
+            let source = std::fs::read_to_string(&file.abs_path).map_err(|error| {
+                Error::new(format!(
+                    "cannot read `{}`: {error}",
+                    file.abs_path.display()
+                ))
+            })?;
+            Ok(frontend_of(&frontends, file.language).extract_file(file, &source, configuration))
         })
-        .collect();
+        .collect::<Result<_, Error>>()?;
     Ok(resolve::build_model(layout, summaries, &frontends))
 }
 
