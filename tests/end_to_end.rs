@@ -1153,3 +1153,51 @@ fn outside_a_workspace_or_with_a_missing_language_reports_error() {
         unknown.stderr
     );
 }
+
+#[test]
+fn silent_fallback_reports_each_frontend_and_preserves_allow_keys() {
+    let family = "silent_fallback";
+    let base = workspace(family, None, family);
+    let result = run_without_path(&base, &["--json"]);
+    assert_eq!(result.code, Some(1), "{}", result.stderr);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let findings = report["diagnostics"].as_array().unwrap();
+    let expected = [
+        ("src/lib.rs", 2, "bad::fallback"),
+        ("go_case/failure.go", 7, "Bad::fallback"),
+        ("sample_python/failure.py", 4, "bad::fallback"),
+        ("web/failure.ts", 2, "bad::fallback"),
+    ];
+    assert_eq!(findings.len(), expected.len(), "{findings:#?}");
+    for (file, line, subject) in expected {
+        assert!(
+            findings.iter().any(|d| d["lint"] == "silent-fallback"
+                && d["file"] == file
+                && d["line"] == line
+                && d["key"] == format!("{file}::{subject}")),
+            "{findings:#?}"
+        );
+    }
+
+    let result = run(&base, &["sample_rust"]);
+    assert_eq!(result.code, Some(1));
+    assert_eq!(result.stdout.matches("error[silent-fallback]").count(), 1);
+
+    let result = run(&base, &["--sarif"]);
+    assert_eq!(result.code, Some(1));
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    assert_eq!(
+        report["runs"][0]["tool"]["driver"]["rules"][6]["id"],
+        "silent-fallback"
+    );
+    assert!(
+        report["runs"][0]["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|d| d["ruleId"] == "silent-fallback" && d["ruleIndex"] == 6)
+    );
+
+    assert_eq!(variant_keys(family, Some("shifted")), keys(&base));
+    assert!(variant_keys(family, Some("fixed")).is_empty());
+}

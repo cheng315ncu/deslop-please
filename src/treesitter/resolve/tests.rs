@@ -72,6 +72,7 @@ fn summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         export_aliases: Vec::new(),
         decls: Vec::new(),
         refs: Vec::new(),
+        silent_fallback_sites: Vec::new(),
     }
 }
 

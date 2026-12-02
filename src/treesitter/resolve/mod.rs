@@ -22,7 +22,7 @@ mod tests;
 
 use std::collections::{HashMap, HashSet};
 
-use crate::model::{ClockUse, File, Item, ItemId, Model, NodeId, Reference, Tree, Wrapper};
+use crate::model::{ClockUse, File, FileId, Item, ItemId, Model, NodeId, Reference, Tree, Wrapper};
 use crate::treesitter::lang::{LanguageFrontend, WorkspaceLayout};
 use crate::treesitter::summary::{AccessMode, FileSummary, LocalDeclId, ModuleScope, TypeExpr};
 
@@ -127,7 +127,22 @@ impl Resolver {
         resolver.resolve_references(&summaries);
         resolver.detect_wrappers(&summaries);
         resolver.mark_escaping_fields(&summaries);
+        let mut silent_fallback_sites = Vec::new();
+        for (index, summary) in summaries.into_iter().enumerate() {
+            let file = &resolver.files[index];
+            silent_fallback_sites.extend(summary.silent_fallback_sites.into_iter().map(
+                |(scope, site)| {
+                    let owner = file
+                        .scopes
+                        .get(&scope)
+                        .copied()
+                        .unwrap_or(file.entry.module);
+                    (FileId::new(index), owner, site)
+                },
+            ));
+        }
         Model {
+            silent_fallback_sites,
             tree: resolver.tree,
             files: resolver
                 .files

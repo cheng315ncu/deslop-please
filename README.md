@@ -93,6 +93,9 @@ Deep modules hide the details from you and your agents, so you only need to care
 A test that sleeps or reads the clock is guessing at a timing the interface doesn't tell it.
 
 ![time-in-test: before, the test drains starts its work and sleeps 100 ms, hoping the work is done; after, it joins the thread the work runs on and waits exactly as long as the work takes](docs/time-in-test.svg)
+### silent-fallback
+
+A broad error path substitutes a default and hides the failure. For example, `text.parse::<u32>().ok().unwrap_or(0)` makes invalid input indistinguishable from a valid zero. Return the parse error or handle the specific failure that makes a default appropriate.
 
 ## License
 

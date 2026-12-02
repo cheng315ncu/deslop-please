@@ -82,6 +82,7 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         export_aliases: Vec::new(),
         decls: Vec::new(),
         refs: Vec::new(),
+        silent_fallback_sites: Vec::new(),
     }
 }
 
@@ -153,6 +154,15 @@ pub(super) fn summarize(file: &DiscoveredFile, source: &str) -> FileSummary {
     extractor.references_and_facts(&matches);
     extractor.infer_property_returns();
     extractor.finish_bodies();
+    extractor.summary.silent_fallback_sites = crate::treesitter::lang::silent_fallback::scan(
+        tree.root_node(),
+        source,
+        extractor.summary.language,
+        extractor.summary.is_test,
+        &extractor.index,
+        0,
+        0,
+    );
     let Extractor {
         mut summary,
         mut refs,
