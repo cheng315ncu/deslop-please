@@ -125,6 +125,7 @@ pub struct FunctionSig {
 
 #[derive(Debug, Clone)]
 pub struct ItemDecl {
+    pub line: Option<u32>,
     pub local_id: LocalDeclId,
     pub scope: ModuleScope,
     /// Bare name (e.g. `Queue`, `push`, `items`). For `ItemKind::Impl`, may be empty or target name.
@@ -277,8 +278,22 @@ pub struct AccessorCandidate {
     pub lends_to_write: bool,
 }
 
+#[derive(Debug, Clone)]
+pub struct ParameterForward {
+    pub parameter: String,
+    pub callee: CalleeExpr,
+    pub slot: ArgumentSlot,
+}
+
+#[derive(Debug, Clone)]
+pub enum ArgumentSlot {
+    Position(usize),
+    Keyword(String),
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct FunctionBodySummary {
+    pub parameter_forwards: Vec<ParameterForward>,
     pub locals: Vec<LocalBinding>,
     /// True if the body performs computation (operators, control flow, macros, non-pass calls).
     pub computes: bool,

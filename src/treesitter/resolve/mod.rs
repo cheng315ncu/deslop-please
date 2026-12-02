@@ -14,6 +14,7 @@
 mod clock;
 mod fresh;
 mod local_types;
+mod parameters;
 mod symbols;
 mod wrappers;
 
@@ -128,6 +129,7 @@ impl Resolver {
         resolver.detect_wrappers(&summaries);
         resolver.mark_escaping_fields(&summaries);
         Model {
+            parameter_forwards: resolver.parameter_forwards(&summaries),
             tree: resolver.tree,
             files: resolver
                 .files

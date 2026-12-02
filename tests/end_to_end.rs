@@ -1153,3 +1153,39 @@ fn outside_a_workspace_or_with_a_missing_language_reports_error() {
         unknown.stderr
     );
 }
+
+#[test]
+fn tramp_data_reports_a_stable_scoped_diagnostic() {
+    let fixture = "tramp_data";
+    let base = workspace(fixture, None, "tramp-data-base");
+    let key = "tramp_data::draft#options";
+    let reported = run_without_path(&base, &[fixture, "--json"]);
+    assert_eq!(reported.code, Some(1), "{}", reported.stderr);
+    let json: serde_json::Value = serde_json::from_str(&reported.stdout).unwrap();
+    assert_eq!(json["count"], 1);
+    let finding = &json["diagnostics"][0];
+    assert_eq!(finding["lint"], "tramp-data");
+    assert_eq!(finding["key"], key);
+    assert_eq!(finding["file"], "src/lib.rs");
+    assert_eq!(finding["line"], 1);
+    assert!(
+        finding["notes"][0]
+            .as_str()
+            .unwrap()
+            .contains("param=options")
+    );
+
+    let text = run(&base, &[]);
+    assert_eq!(text.code, Some(1));
+    assert!(text.stdout.contains("tramp-data"));
+
+    let sarif = run(&base, &["--sarif"]);
+    let json: serde_json::Value = serde_json::from_str(&sarif.stdout).unwrap();
+    assert_eq!(json["runs"][0]["results"][0]["ruleId"], "tramp-data");
+
+    let unrelated = workspace(fixture, Some("unrelated"), "tramp-data-unrelated");
+    assert_eq!(keys(&unrelated), [format!("tramp-data {key}")]);
+
+    let fixed = workspace(fixture, Some("fix"), "tramp-data-fix");
+    assert!(keys(&fixed).is_empty());
+}

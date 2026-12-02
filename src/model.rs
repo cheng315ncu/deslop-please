@@ -232,8 +232,12 @@ impl NodeId {
     }
 }
 
+pub type Parameter = (ItemId, String);
+
 #[derive(Debug, Default)]
 pub struct Model {
+    /// The next function and argument name a parameter is passed to unchanged.
+    pub parameter_forwards: HashMap<Parameter, Parameter>,
     pub tree: Tree,
     /// By [`FileId`].
     pub files: Vec<File>,
@@ -264,6 +268,8 @@ pub struct File {
 
 #[derive(Debug)]
 pub struct Item {
+    pub line: Option<u32>,
+    pub test: bool,
     /// How its module writes it: `Ready`, `Ready::new`, `<u64 as Display>::fmt`.
     pub name: String,
     /// The module it is written in.
@@ -437,6 +443,8 @@ pub mod tests {
                 .iter()
                 .position(|file| file.module == owner);
             self.model.items.push(Item {
+                line: None,
+                test: false,
                 name: name.into(),
                 owner,
                 module: None,

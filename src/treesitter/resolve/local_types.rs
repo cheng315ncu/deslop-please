@@ -337,7 +337,12 @@ impl Resolver {
         self.resolve_path(module, segments)
     }
 
-    fn resolve_callee(&self, module: NodeId, env: &TypeEnv, callee: &CalleeExpr) -> Option<ItemId> {
+    pub(super) fn resolve_callee(
+        &self,
+        module: NodeId,
+        env: &TypeEnv,
+        callee: &CalleeExpr,
+    ) -> Option<ItemId> {
         match callee {
             CalleeExpr::Path(segments) => self.resolve_path_in_env(module, env, segments),
             CalleeExpr::Method { receiver, method } => {

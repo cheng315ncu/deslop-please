@@ -93,6 +93,9 @@ Deep modules hide the details from you and your agents, so you only need to care
 A test that sleeps or reads the clock is guessing at a timing the interface doesn't tell it.
 
 ![time-in-test: before, the test drains starts its work and sleeps 100 ms, hoping the work is done; after, it joins the thread the work runs on and waits exactly as long as the work takes](docs/time-in-test.svg)
+### tramp-data
+
+`draft(options) → arrange(settings) → layout(config) → print(config)` carries one parameter through three calls before the last function uses it. Each call must resolve to a workspace function, and the intervening functions must pass the value unchanged. Other arguments can change on the way.
 
 ## License
 
