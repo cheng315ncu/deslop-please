@@ -1314,3 +1314,13 @@ fn the_repository_passes_its_own_checks() {
     let result = run_without_path(Path::new(env!("CARGO_MANIFEST_DIR")), &["--json"]);
     assert_eq!(result.code, Some(0), "{}", result.stdout);
 }
+
+#[test]
+fn a_go_method_naming_its_receiver_type_can_still_envy_another_type() {
+    let findings = feature_envy_findings("feature_envy_go_literal", Some("receiver"));
+    let keys: Vec<&str> = findings
+        .iter()
+        .map(|finding| finding["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(keys, ["example.com/demo/app::Report::Sum"]);
+}

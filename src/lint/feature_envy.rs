@@ -64,10 +64,13 @@ pub(super) fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
             continue;
         }
         let own = owner(model, function);
+        // Type names, such as a Go method's receiver, say nothing of home.
         let at_home = |&item: &ItemId| {
-            Owner::Type(item) == own
-                || owner(model, item) == own
-                || model.items[item.index()].owner == caller.owner
+            let named = &model.items[item.index()];
+            !matches!(
+                named.kind,
+                ItemKind::Type | ItemKind::Impl | ItemKind::Module
+            ) && (owner(model, item) == own || named.owner == caller.owner)
         };
         if uses.work.iter().chain(&uses.other).any(at_home) {
             continue;
