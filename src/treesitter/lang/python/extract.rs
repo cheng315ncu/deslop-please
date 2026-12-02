@@ -12,7 +12,9 @@ use std::sync::LazyLock;
 
 use tree_sitter::{Node, Parser, Tree};
 
-use super::syntax::{Syntax, named_children, nodes_by_field, single_call, starts_uppercase};
+use super::syntax::{
+    Syntax, is_stub, named_children, nodes_by_field, single_call, starts_uppercase,
+};
 use crate::model::ItemKind;
 use crate::treesitter::lang::{DiscoveredFile, Language, last_argument, written_zero};
 use crate::treesitter::query::{CompiledQuery, ScopeIndex, line_count, node_line};
@@ -1018,8 +1020,13 @@ impl<'a, 't> Extractor<'a, 't> {
             } else {
                 None
             };
+            let stub = is_stub(body, self.syntax.source.as_bytes());
             let decl = &mut self.summary.decls[id.0 as usize];
             decl.self_is_shared_ref = self_is_shared_ref;
+            if stub {
+                // An abstract method's `...` stands for a body to come.
+                continue;
+            }
             decl.body_summary = Some(FunctionBodySummary {
                 locals: facts.locals,
                 computes,
@@ -1063,7 +1070,13 @@ impl<'a, 't> Extractor<'a, 't> {
         let function = call.child_by_field_name("function")?;
         let arguments = call.child_by_field_name("arguments")?;
         for argument in named_children(arguments) {
-            if argument.kind() != "identifier" || !params.iter().any(|p| p == self.text(argument)) {
+            // `x`, `name=x`, `*args` and `**kwargs` all pass a parameter on.
+            let value = match argument.kind() {
+                "keyword_argument" => argument.child_by_field_name("value")?,
+                "list_splat" | "dictionary_splat" => argument.named_child(0)?,
+                _ => argument,
+            };
+            if value.kind() != "identifier" || !params.iter().any(|p| p == self.text(value)) {
                 return None;
             }
         }
