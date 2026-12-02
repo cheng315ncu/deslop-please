@@ -1265,6 +1265,26 @@ fn a_python_tuple_of_narrow_exceptions_is_not_a_broad_fallback() {
 }
 
 #[test]
+fn a_python_tuple_containing_os_error_is_a_broad_fallback() {
+    let found = lint_findings(
+        "silent_fallback_cases",
+        "python_os_error_tuple",
+        "silent-fallback",
+    );
+    assert_eq!(
+        found,
+        (
+            Some(1),
+            vec![finding(
+                "sample_python/lookup.py",
+                4,
+                "snapshot_size::fallback"
+            )]
+        )
+    );
+}
+
+#[test]
 fn a_go_error_branch_returning_only_a_nil_error_is_not_a_silent_fallback() {
     let found = lint_findings("silent_fallback_cases", "go_nil_error", "silent-fallback");
     assert_eq!(found, (Some(0), Vec::new()));

@@ -190,7 +190,12 @@ fn broad_python(node: Node<'_>, source: &str) -> bool {
         let broad = |name: Node<'_>| {
             matches!(
                 text(name, source),
-                "Exception" | "BaseException" | "builtins.Exception" | "builtins.BaseException"
+                "Exception"
+                    | "BaseException"
+                    | "OSError"
+                    | "builtins.Exception"
+                    | "builtins.BaseException"
+                    | "builtins.OSError"
             )
         };
         if matches!(exception.kind(), "tuple" | "list") {
