@@ -53,6 +53,9 @@ impl Resolver {
                 else {
                     continue;
                 };
+                if self.items[target.index()].kind == ItemKind::Function {
+                    self.items[item.index()].works = false;
+                }
                 if target == item || self.items[target.index()].kind != ItemKind::Function {
                     continue;
                 }
@@ -115,7 +118,7 @@ impl Resolver {
     /// Whether following forwarders from `from` reaches `to`.
     fn forwarder_reaches(&self, from: ItemId, to: ItemId) -> bool {
         let mut at = from;
-        for _ in 0..1024 {
+        for _ in 0..self.items.len() {
             if at == to {
                 return true;
             }

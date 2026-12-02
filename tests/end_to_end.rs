@@ -206,7 +206,7 @@ fn sarif_output_reports_diagnostics() {
     assert_eq!(run_obj["tool"]["driver"]["name"], TOOL);
     assert_eq!(
         run_obj["tool"]["driver"]["rules"].as_array().unwrap().len(),
-        6
+        7
     );
     assert_eq!(run_obj["results"], serde_json::json!([]));
 
@@ -265,7 +265,10 @@ fn a_leaked_field_leaks_however_it_is_reached_and_not_once_the_type_does_the_wor
     // work into the type, forward through a field, or only read a value.
     for variant in ["all_pub", "real", "passed_on", "read", "lent_read"] {
         assert_eq!(
-            variant_keys("field_leak", Some(variant)),
+            variant_keys("field_leak", Some(variant))
+                .into_iter()
+                .filter(|key| key.starts_with("field-leak "))
+                .collect::<Vec<_>>(),
             Vec::<String>::new(),
             "{variant}"
         );
@@ -1002,4 +1005,44 @@ fn outside_a_workspace_or_with_a_missing_language_reports_error() {
         "{}",
         unknown.stderr
     );
+}
+
+#[test]
+fn pass_through_chain_reports_a_stable_scoped_diagnostic() {
+    let fixture = "pass_through_chain";
+    let base = workspace(fixture, None, "pass-through-chain-base");
+    let key = "pass_through_chain::quote";
+    let reported = run_without_path(&base, &[fixture, "--json"]);
+    assert_eq!(reported.code, Some(1), "{}", reported.stderr);
+    let json: serde_json::Value = serde_json::from_str(&reported.stdout).unwrap();
+    assert_eq!(json["count"], 1);
+    let finding = &json["diagnostics"][0];
+    assert_eq!(finding["lint"], "pass-through-chain");
+    assert_eq!(finding["key"], key);
+    assert_eq!(finding["file"], "src/lib.rs");
+    assert_eq!(finding["line"], 3);
+    assert!(
+        finding["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|note| note.as_str().unwrap().contains("src/lib.rs:7:1"))
+    );
+
+    let text = run(&base, &[]);
+    assert_eq!(text.code, Some(1));
+    assert!(text.stdout.contains("pass-through-chain"));
+
+    let sarif = run(&base, &["--sarif"]);
+    let json: serde_json::Value = serde_json::from_str(&sarif.stdout).unwrap();
+    assert_eq!(
+        json["runs"][0]["results"][0]["ruleId"],
+        "pass-through-chain"
+    );
+
+    let unrelated = workspace(fixture, Some("unrelated"), "pass-through-chain-unrelated");
+    assert_eq!(keys(&unrelated), [format!("pass-through-chain {key}")]);
+
+    let fixed = workspace(fixture, Some("fix"), "pass-through-chain-fix");
+    assert!(keys(&fixed).is_empty());
 }

@@ -125,6 +125,7 @@ pub struct FunctionSig {
 
 #[derive(Debug, Clone)]
 pub struct ItemDecl {
+    pub line: Option<u32>,
     pub local_id: LocalDeclId,
     pub scope: ModuleScope,
     /// Bare name (e.g. `Queue`, `push`, `items`). For `ItemKind::Impl`, may be empty or target name.
