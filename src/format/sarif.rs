@@ -19,6 +19,7 @@ const ALL_LINTS: [Lint; 7] = [
     Lint::WideDirectory,
     Lint::LongFile,
     Lint::TimeInTest,
+    Lint::PassThroughChain,
 ];
 
 pub fn render(diagnostics: &[Diagnostic]) -> String {
@@ -81,6 +82,7 @@ fn short_description(lint: Lint) -> &'static str {
         Lint::WideDirectory => "A directory holds too many files and subdirectories",
         Lint::LongFile => "A source file exceeds the maximum line count",
         Lint::TimeInTest => "A test waits for real time to pass or reads the real clock",
+        Lint::PassThroughChain => "A function delegates through several forwarding layers",
     }
 }
 

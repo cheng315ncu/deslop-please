@@ -8,6 +8,7 @@ mod clocks;
 mod cycles;
 mod layout;
 mod leaks;
+mod pass_through_chain;
 mod shallow;
 mod tangles;
 
@@ -33,6 +34,7 @@ pub enum Lint {
     WideDirectory,
     LongFile,
     TimeInTest,
+    PassThroughChain,
 }
 
 impl Lint {
@@ -45,6 +47,7 @@ impl Lint {
             Lint::WideDirectory => "wide-directory",
             Lint::LongFile => "long-file",
             Lint::TimeInTest => "time-in-test",
+            Lint::PassThroughChain => "pass-through-chain",
         }
     }
 
@@ -57,6 +60,7 @@ impl Lint {
             "wide-directory" => Some(Lint::WideDirectory),
             "long-file" => Some(Lint::LongFile),
             "time-in-test" => Some(Lint::TimeInTest),
+            "pass-through-chain" => Some(Lint::PassThroughChain),
             _ => None,
         }
     }
@@ -140,6 +144,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(shallow::check(model, &graph, scope));
     diagnostics.extend(layout::check(model, scope));
     diagnostics.extend(clocks::check(model, scope));
+    diagnostics.extend(pass_through_chain::check(model, scope));
     diagnostics.sort_by(|a, b| a.lint.cmp(&b.lint).then_with(|| a.key.cmp(&b.key)));
     diagnostics
 }
