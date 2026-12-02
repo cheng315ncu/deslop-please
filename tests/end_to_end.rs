@@ -1322,3 +1322,19 @@ fn an_env_var_parse_chain_with_a_literal_default_is_a_silent_fallback() {
         (Some(1), vec![finding("src/lib.rs", 2, "port::fallback")])
     );
 }
+
+#[test]
+fn a_source_file_that_is_not_utf8_is_still_checked() {
+    let found = lint_findings(
+        "silent_fallback_cases",
+        "python_latin1_source",
+        "silent-fallback",
+    );
+    assert_eq!(
+        found,
+        (
+            Some(1),
+            vec![finding("sample_python/legacy.py", 5, "load::fallback")]
+        )
+    );
+}

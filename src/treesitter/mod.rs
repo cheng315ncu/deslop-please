@@ -74,14 +74,17 @@ pub fn build(
         .files
         .par_iter()
         .map(|file| {
-            // A file that discovery found but cannot be read as text would
-            // silently drop out of every check, so the run fails instead.
-            let source = std::fs::read_to_string(&file.abs_path).map_err(|error| {
+            // A file that discovery found but cannot be read would silently
+            // drop out of every check, so the run fails instead. Bytes that
+            // are not UTF-8 only become replacement characters: the file is
+            // still checked rather than rejected.
+            let bytes = std::fs::read(&file.abs_path).map_err(|error| {
                 Error::new(format!(
                     "cannot read `{}`: {error}",
                     file.abs_path.display()
                 ))
             })?;
+            let source = String::from_utf8_lossy(&bytes);
             Ok(frontend_of(&frontends, file.language).extract_file(file, &source, configuration))
         })
         .collect::<Result<_, Error>>()?;
