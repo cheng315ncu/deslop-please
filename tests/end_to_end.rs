@@ -1196,3 +1196,121 @@ fn pass_through_chain_reports_a_stable_scoped_diagnostic() {
     let fixed = workspace(fixture, Some("fix"), "pass-through-chain-fix");
     assert!(keys(&fixed).is_empty());
 }
+
+/// The keys `lint` reports in `workspace`, without the lint's name.
+fn lint_keys(workspace: &Path, lint: &str) -> Vec<String> {
+    let prefix = format!("{lint} ");
+    keys(workspace)
+        .into_iter()
+        .filter_map(|key| key.strip_prefix(&prefix).map(str::to_owned))
+        .collect()
+}
+
+/// For each `(family, variant, expected keys)`, the pass-through-chain keys reported.
+fn assert_chain_keys(cases: &[(&str, &str, &[&str])]) {
+    for &(family, variant, expected) in cases {
+        let test = format!("{family}-{variant}");
+        let keys = lint_keys(
+            &workspace(family, Some(variant), &test),
+            "pass-through-chain",
+        );
+        assert_eq!(keys, expected, "{family}/{variant}");
+    }
+}
+
+#[test]
+fn chains_on_two_generic_impls_get_distinct_stable_keys() {
+    let family = "pass_through_chain_rust";
+    let both = workspace(family, Some("two_generic_impls"), "ptc-two-generic-impls");
+    let first = run_without_path(&both, &["--json"]);
+    assert_eq!(first.code, Some(1), "{}", first.stderr);
+    for _ in 0..8 {
+        let again = run_without_path(&both, &["--json"]);
+        assert_eq!(
+            again.stdout, first.stdout,
+            "the report changed between runs"
+        );
+    }
+    let json: serde_json::Value = serde_json::from_str(&first.stdout).unwrap();
+    let keys: std::collections::BTreeSet<&str> = json["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|finding| finding["lint"] == "pass-through-chain")
+        .map(|finding| finding["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        keys.len(),
+        2,
+        "each impl's chain needs its own key: {keys:?}"
+    );
+
+    // The base has only the `Foo<u8>` chain; allowing it must not allow `Foo<u16>`'s.
+    let base = workspace(family, None, "ptc-two-generic-impls-base");
+    let allow = base.with_extension("allow");
+    let allow = allow.to_str().unwrap();
+    assert_eq!(run(&base, &["--update-allow", allow]).code, Some(0));
+    let allowed = run(&both, &["--allow", allow]);
+    assert_eq!(
+        allowed.code,
+        Some(1),
+        "the new Foo<u16> chain was hidden by the Foo<u8> entry"
+    );
+}
+
+#[test]
+fn a_chain_ending_in_an_abstract_method_is_not_reported() {
+    assert_chain_keys(&[
+        ("pass_through_chain_rust", "dyn_trait_terminal", &[]),
+        ("pass_through_chain_python", "abstract_terminal", &[]),
+    ]);
+}
+
+#[test]
+fn awaited_chains_are_reported_like_plain_ones() {
+    assert_chain_keys(&[
+        (
+            "pass_through_chain_rust",
+            "await",
+            &["pass_through_chain_rust::quote"],
+        ),
+        (
+            "pass_through_chain_typescript",
+            "await",
+            &["web/src/main::quote"],
+        ),
+        ("pass_through_chain_python", "await", &["app.main::quote"]),
+    ]);
+}
+
+#[test]
+fn rust_chains_written_with_return_or_self_paths_are_reported() {
+    assert_chain_keys(&[
+        (
+            "pass_through_chain_rust",
+            "return_statement",
+            &["pass_through_chain_rust::quote"],
+        ),
+        (
+            "pass_through_chain_rust",
+            "self_path",
+            &["pass_through_chain_rust::Pricing::quote"],
+        ),
+    ]);
+}
+
+#[test]
+fn python_keyword_and_star_argument_forwarders_form_a_chain() {
+    assert_chain_keys(&[
+        (
+            "pass_through_chain_python",
+            "keywords",
+            &["app.main::quote"],
+        ),
+        (
+            "pass_through_chain_python",
+            "star_args",
+            &["app.main::quote"],
+        ),
+    ]);
+}
