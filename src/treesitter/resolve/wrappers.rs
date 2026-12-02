@@ -13,6 +13,7 @@ use crate::model::{ItemId, ItemKind, Wrapper};
 use crate::treesitter::summary::{CalleeExpr, FileSummary, TypeExpr};
 
 use super::Resolver;
+use super::local_types::Scope;
 
 /// Single-argument holder wrappers peeled off a field's declared type when
 /// checking that an accessor's signature writes it.
@@ -80,8 +81,9 @@ impl Resolver {
             CalleeExpr::Path(segments) => self.resolve_path(module, segments),
             CalleeExpr::Method { receiver, method } => {
                 let env = self.local_env(index, decl, item);
+                let scope = Scope { module, env: &env };
                 let crate::treesitter::resolve::local_types::ReceiverTarget::Type(ty) =
-                    self.eval_receiver(module, &env, receiver)?
+                    self.eval_receiver(scope, receiver)?
                 else {
                     return None;
                 };

@@ -101,6 +101,26 @@ impl TypeExpr {
         }
     }
 
+    /// The generic arguments as written, `<u8, Vec<T>>`, if there are any.
+    pub fn written_args(&self) -> Option<String> {
+        (!self.args.is_empty()).then(|| {
+            let args: Vec<String> = self.args.iter().map(TypeExpr::written).collect();
+            format!("<{}>", args.join(", "))
+        })
+    }
+
+    /// The type as written, without its leading path: `&mut Vec<u8>`.
+    pub fn written(&self) -> String {
+        let reference = match (self.is_shared_ref, self.is_mut_ref) {
+            (true, _) => "&",
+            (_, true) => "&mut ",
+            _ => "",
+        };
+        let name = self.path.last().map_or("_", String::as_str);
+        let args = self.written_args().unwrap_or_default();
+        format!("{reference}{name}{args}")
+    }
+
     pub fn from_path(path: Vec<String>) -> Self {
         Self {
             path,

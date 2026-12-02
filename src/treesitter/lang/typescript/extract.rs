@@ -17,7 +17,7 @@ use super::syntax::{
 };
 use crate::model::ItemKind;
 use crate::treesitter::lang::{DiscoveredFile, Language, last_argument, written_zero};
-use crate::treesitter::query::{CompiledQuery, ScopeIndex, line_count, node_line};
+use crate::treesitter::query::{CompiledQuery, ScopeIndex, line_count, node_line, node_text};
 use crate::treesitter::summary::{
     AccessMode, AccessorCandidate, AccessorFieldOp, CalleeExpr, FileSummary, ForwardingCandidate,
     FunctionBodySummary, FunctionSig, ImportKind, ItemDecl, LocalBinding, LocalDeclId, ModuleScope,
@@ -69,7 +69,8 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
 struct Matches<'t> {
     buckets: HashMap<&'static str, Vec<Node<'t>>>,
     /// `(declarator, function, source)` of a CommonJS `require` binding.
-    requires: Vec<(Node<'t>, Node<'t>, Node<'t>)>,
+    /// `require(...)` calls: the declarator and the required specifier.
+    requires: Vec<(Node<'t>, Node<'t>)>,
 }
 
 fn bucket<'a, 't>(matches: &'a Matches<'t>, name: &str) -> &'a [Node<'t>] {
@@ -101,15 +102,16 @@ fn capture_bucket(name: &str) -> Option<&'static str> {
     })
 }
 
-fn collect_matches<'t>(query: &CompiledQuery, root: Node<'t>, source: &str) -> Matches<'t> {
+fn collect_matches<'t>(query: &CompiledQuery, root: Node<'t>, source_text: &str) -> Matches<'t> {
     let mut m = Matches::default();
-    query.for_each_match(root, source.as_bytes(), |view| {
+    query.for_each_match(root, source_text.as_bytes(), |view| {
         for (name, node) in view.captures() {
             if name == "cjs.declarator" {
                 if let (Some(function), Some(source)) =
                     (view.node("cjs.function"), view.node("cjs.source"))
+                    && node_text(function, source_text) == "require"
                 {
-                    m.requires.push((node, function, source));
+                    m.requires.push((node, source));
                 }
             } else if let Some(key) = capture_bucket(name) {
                 m.buckets.entry(key).or_default().push(node);
@@ -321,8 +323,8 @@ impl<'a, 't> Extractor<'a, 't> {
         for &node in bucket(m, "default_function") {
             self.function(node, true);
         }
-        for &(declarator, function, source) in &m.requires {
-            self.require(declarator, function, source);
+        for &(declarator, source) in &m.requires {
+            self.require(declarator, source);
         }
         for &node in bucket(m, "import") {
             self.import(node);
@@ -1012,10 +1014,7 @@ impl<'a, 't> Extractor<'a, 't> {
         found
     }
 
-    fn require(&mut self, declarator: Node, function: Node, source: Node) {
-        if self.text(function) != "require" {
-            return;
-        }
+    fn require(&mut self, declarator: Node, source: Node) {
         let Some(specifier) = self.syntax.string_value(source) else {
             return;
         };
@@ -1201,6 +1200,8 @@ impl<'a, 't> Extractor<'a, 't> {
                         .named_child(0)
                         .map(|n| self.text(n).to_owned())
                         .unwrap_or_default(),
+                    // Kept as written so later parameters keep their positions.
+                    "object_pattern" | "array_pattern" => self.text(name_node).to_owned(),
                     _ => continue,
                 };
                 if name.is_empty() {

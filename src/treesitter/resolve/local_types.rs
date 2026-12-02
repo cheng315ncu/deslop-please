@@ -18,7 +18,7 @@ use super::Resolver;
 use super::symbols::Target;
 
 /// Local variable or parameter name to the workspace type it holds.
-type TypeEnv = HashMap<String, ItemId>;
+pub(super) type TypeEnv = HashMap<String, ItemId>;
 
 /// What an expression used as a receiver evaluates to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,7 +121,10 @@ impl Resolver {
     }
 
     fn resolve_raw_ref(&self, index: usize, raw: &RawRef, env: &TypeEnv) -> Option<(ItemId, bool)> {
-        let module = self.scope_of(index, &raw.scope);
+        let scope = Scope {
+            module: self.scope_of(index, &raw.scope),
+            env,
+        };
         match &raw.kind {
             RawRefKind::Path(segments) => {
                 let first = segments.first()?;
@@ -133,7 +136,7 @@ impl Resolver {
                         return None;
                     }
                 }
-                let item = self.resolve_path_in_env(module, env, segments)?;
+                let item = self.resolve_path_in_env(scope, segments)?;
                 Some((item, self.field_copies(item, raw.access)))
             }
             RawRefKind::MemberAccess {
@@ -141,7 +144,7 @@ impl Resolver {
                 member,
                 is_call,
             } => {
-                let receiver = self.eval_receiver(module, env, receiver)?;
+                let receiver = self.eval_receiver(scope, receiver)?;
                 let item = match receiver {
                     ReceiverTarget::Module(node) => self.module_member(node, member)?,
                     ReceiverTarget::Type(ty) => {
@@ -264,7 +267,7 @@ impl Resolver {
             for local in &body.locals {
                 let resolved = match (&local.declared_type, &local.init) {
                     (Some(ty), _) => self.resolve_type_expr_with_self(module, ty, self_type),
-                    (None, Some(init)) => self.init_type(module, &env, init),
+                    (None, Some(init)) => self.init_type(Scope { module, env: &env }, init),
                     (None, None) => None,
                 };
                 if let Some(resolved) = resolved {
@@ -275,14 +278,13 @@ impl Resolver {
         env
     }
 
-    fn init_type(&self, module: NodeId, env: &TypeEnv, init: &InitExpr) -> Option<ItemId> {
+    fn init_type(&self, scope: Scope<'_>, init: &InitExpr) -> Option<ItemId> {
         match init {
-            InitExpr::StructLiteral(path) => self.type_from_path(module, env, path),
-            InitExpr::Call(callee) => self.callee_return(module, env, callee),
+            InitExpr::StructLiteral(path) => self.type_from_path(scope, path),
+            InitExpr::Call(callee) => self.callee_return(scope, callee),
             InitExpr::FieldChain { base, fields } => {
                 let ReceiverTarget::Type(ty) = self.eval_receiver(
-                    module,
-                    env,
+                    scope,
                     &ReceiverExpr::FieldChain {
                         base: Box::new(base.clone()),
                         fields: fields.clone(),
@@ -294,7 +296,7 @@ impl Resolver {
                 Some(ty)
             }
             InitExpr::TupleElement { callee, index } => {
-                let func = self.resolve_callee(module, env, callee)?;
+                let func = self.resolve_callee(scope, callee)?;
                 self.return_tuple_types
                     .get(&func)?
                     .get(*index)
@@ -302,62 +304,50 @@ impl Resolver {
                     .flatten()
             }
             InitExpr::VariantPayload { path, index } => {
-                let variant = self.resolve_path_in_env(module, env, path)?;
+                let variant = self.resolve_path_in_env(scope, path)?;
                 let field = self.type_fields.get(&variant)?.get(&index.to_string())?;
                 self.field_types.get(field).copied()
             }
-            InitExpr::Var(name) => env.get(name).copied(),
+            InitExpr::Var(name) => scope.env.get(name).copied(),
         }
     }
 
-    fn type_from_path(&self, module: NodeId, env: &TypeEnv, path: &[String]) -> Option<ItemId> {
+    fn type_from_path(&self, scope: Scope<'_>, path: &[String]) -> Option<ItemId> {
         if let [name] = path {
-            if let Some(&ty) = env.get(name) {
+            if let Some(&ty) = scope.env.get(name) {
                 return Some(ty);
             }
             if name == "Self" {
-                return env.get("self").copied();
+                return scope.env.get("self").copied();
             }
         }
-        self.resolve_type_expr(module, &TypeExpr::from_path(path.to_vec()))
+        self.resolve_type_expr_with_self(scope.module, &TypeExpr::from_path(path.to_vec()), None)
     }
 
-    fn resolve_path_in_env(
-        &self,
-        module: NodeId,
-        env: &TypeEnv,
-        segments: &[String],
-    ) -> Option<ItemId> {
+    fn resolve_path_in_env(&self, scope: Scope<'_>, segments: &[String]) -> Option<ItemId> {
         if let [first, member] = segments
             && first == "Self"
         {
-            let ty = *env.get("self")?;
+            let ty = *scope.env.get("self")?;
             return self.member_of_type(ty, member, true);
         }
-        self.resolve_path(module, segments)
+        self.resolve_path(scope.module, segments)
     }
 
-    pub(super) fn resolve_callee(
-        &self,
-        module: NodeId,
-        env: &TypeEnv,
-        callee: &CalleeExpr,
-    ) -> Option<ItemId> {
+    pub(super) fn resolve_callee(&self, scope: Scope<'_>, callee: &CalleeExpr) -> Option<ItemId> {
         match callee {
-            CalleeExpr::Path(segments) => self.resolve_path_in_env(module, env, segments),
-            CalleeExpr::Method { receiver, method } => {
-                match self.eval_receiver(module, env, receiver)? {
-                    ReceiverTarget::Type(ty) => self.type_methods.get(&ty)?.get(method).copied(),
-                    ReceiverTarget::Module(target) => self.module_member(target, method),
-                }
-            }
+            CalleeExpr::Path(segments) => self.resolve_path_in_env(scope, segments),
+            CalleeExpr::Method { receiver, method } => match self.eval_receiver(scope, receiver)? {
+                ReceiverTarget::Type(ty) => self.type_methods.get(&ty)?.get(method).copied(),
+                ReceiverTarget::Module(target) => self.module_member(target, method),
+            },
         }
     }
 
-    fn callee_return(&self, module: NodeId, env: &TypeEnv, callee: &CalleeExpr) -> Option<ItemId> {
+    fn callee_return(&self, scope: Scope<'_>, callee: &CalleeExpr) -> Option<ItemId> {
         match callee {
             CalleeExpr::Path(segments) => {
-                let item = self.resolve_path_in_env(module, env, segments)?;
+                let item = self.resolve_path_in_env(scope, segments)?;
                 match self.items[item.index()].kind {
                     ItemKind::Function => self.return_types.get(&item).copied(),
                     // A Rust tuple-struct call, `Wrap(x)`.
@@ -365,49 +355,44 @@ impl Resolver {
                     _ => None,
                 }
             }
-            CalleeExpr::Method { receiver, method } => {
-                match self.eval_receiver(module, env, receiver)? {
-                    ReceiverTarget::Type(ty) => {
-                        if let Some(function) =
-                            self.type_methods.get(&ty).and_then(|m| m.get(method))
-                        {
-                            return self.return_types.get(function).copied();
-                        }
-                        TRANSPARENT_METHODS.contains(&method.as_str()).then_some(ty)
+            CalleeExpr::Method { receiver, method } => match self.eval_receiver(scope, receiver)? {
+                ReceiverTarget::Type(ty) => {
+                    if let Some(function) = self.type_methods.get(&ty).and_then(|m| m.get(method)) {
+                        return self.return_types.get(function).copied();
                     }
-                    ReceiverTarget::Module(target) => {
-                        let item = self.module_member(target, method)?;
-                        match self.items[item.index()].kind {
-                            ItemKind::Function => self.return_types.get(&item).copied(),
-                            ItemKind::Type => Some(self.resolve_alias(item)),
-                            _ => None,
-                        }
+                    TRANSPARENT_METHODS.contains(&method.as_str()).then_some(ty)
+                }
+                ReceiverTarget::Module(target) => {
+                    let item = self.module_member(target, method)?;
+                    match self.items[item.index()].kind {
+                        ItemKind::Function => self.return_types.get(&item).copied(),
+                        ItemKind::Type => Some(self.resolve_alias(item)),
+                        _ => None,
                     }
                 }
-            }
+            },
         }
     }
 
     /// What `expression` evaluates to, if it names a workspace type or module.
     pub(super) fn eval_receiver(
         &self,
-        module: NodeId,
-        env: &TypeEnv,
+        scope: Scope<'_>,
         expression: &ReceiverExpr,
     ) -> Option<ReceiverTarget> {
         match expression {
-            ReceiverExpr::SelfValue => env.get("self").copied().map(ReceiverTarget::Type),
-            ReceiverExpr::Local(name) => env.get(name).copied().map(ReceiverTarget::Type),
+            ReceiverExpr::SelfValue => scope.env.get("self").copied().map(ReceiverTarget::Type),
+            ReceiverExpr::Local(name) => scope.env.get(name).copied().map(ReceiverTarget::Type),
             ReceiverExpr::Path(segments) => {
                 if let [name] = segments.as_slice() {
                     if name == "self" || name == "this" || name == "Self" {
-                        return env.get("self").copied().map(ReceiverTarget::Type);
+                        return scope.env.get("self").copied().map(ReceiverTarget::Type);
                     }
-                    if let Some(&ty) = env.get(name) {
+                    if let Some(&ty) = scope.env.get(name) {
                         return Some(ReceiverTarget::Type(ty));
                     }
                 }
-                let item = self.resolve_path(module, segments)?;
+                let item = self.resolve_path(scope.module, segments)?;
                 match self.items[item.index()].kind {
                     ItemKind::Type => Some(ReceiverTarget::Type(self.resolve_alias(item))),
                     ItemKind::Module => self.items[item.index()].module.map(ReceiverTarget::Module),
@@ -415,7 +400,7 @@ impl Resolver {
                 }
             }
             ReceiverExpr::FieldChain { base, fields } => {
-                let mut current = self.eval_receiver(module, env, base)?;
+                let mut current = self.eval_receiver(scope, base)?;
                 for field in fields {
                     current = match current {
                         ReceiverTarget::Type(ty) => {
@@ -436,12 +421,20 @@ impl Resolver {
                 }
                 Some(current)
             }
-            ReceiverExpr::CallResult { callee } => self
-                .callee_return(module, env, callee)
-                .map(ReceiverTarget::Type),
+            ReceiverExpr::CallResult { callee } => {
+                self.callee_return(scope, callee).map(ReceiverTarget::Type)
+            }
             ReceiverExpr::Unknown => None,
         }
     }
+}
+
+/// Where a function body names things: the module it is written in, and
+/// the types of its locals.
+#[derive(Clone, Copy)]
+pub(super) struct Scope<'a> {
+    pub(super) module: NodeId,
+    pub(super) env: &'a TypeEnv,
 }
 
 /// Standard wrapper/container/borrow methods that preserve the peeled inner

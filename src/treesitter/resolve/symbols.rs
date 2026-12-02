@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use crate::model::{File, FileId, Item, ItemId, ItemKind, NodeId, NodeKind};
+use crate::model::{File, FileId, Item, ItemId, ItemKind, Language, NodeId, NodeKind};
 use crate::treesitter::lang::{LanguageFrontend, ResolvedImport, WorkspaceLayout};
 use crate::treesitter::summary::{FileSummary, ImportKind, ModuleScope, TypeExpr};
 
@@ -404,7 +404,7 @@ impl Resolver {
                     continue;
                 };
                 let module = self.scope_of(index, &decl.scope);
-                if let Some(target) = self.resolve_type_expr_raw(module, ty, None)
+                if let Some(target) = self.resolve_type_expr_with_self(module, ty, None)
                     && target != item
                 {
                     self.type_aliases.insert(item, target);
@@ -415,6 +415,7 @@ impl Resolver {
         let mut impl_self_types: HashMap<ItemId, ItemId> = HashMap::new();
         let mut impl_traits: HashMap<ItemId, Option<String>> = HashMap::new();
         let mut impl_is_trait: HashMap<ItemId, bool> = HashMap::new();
+        let mut impl_args: HashMap<ItemId, String> = HashMap::new();
         for (index, summary) in summaries.iter().enumerate() {
             for decl in &summary.decls {
                 if decl.kind != ItemKind::Impl {
@@ -428,7 +429,7 @@ impl Resolver {
                 let resolved_target = decl
                     .impl_target
                     .as_ref()
-                    .and_then(|ty| self.resolve_type_expr(module, ty));
+                    .and_then(|ty| self.resolve_type_expr_with_self(module, ty, None));
                 if let Some(target) = resolved_target {
                     impl_self_types.insert(item, target);
                 }
@@ -452,6 +453,11 @@ impl Resolver {
                         .and_then(|ty| ty.path.last().cloned()),
                 );
                 impl_is_trait.insert(item, decl.trait_impl || decl.impl_trait.is_some());
+                if summary.language == Language::Rust
+                    && let Some(args) = decl.impl_target.as_ref().and_then(TypeExpr::written_args)
+                {
+                    impl_args.insert(item, args);
+                }
             }
         }
         for (index, summary) in summaries.iter().enumerate() {
@@ -481,7 +487,13 @@ impl Resolver {
                             continue;
                         };
                         self.items[item.index()].parent = Some(target);
-                        let type_name = self.items[target.index()].name.clone();
+                        // `impl Foo<u8>` and `impl Foo<u16>` may both define `run`:
+                        // name each as written, `Foo<u8>::run`.
+                        let type_name = format!(
+                            "{}{}",
+                            self.items[target.index()].name,
+                            impl_args.get(&parent).map_or("", String::as_str)
+                        );
                         let name = if is_trait {
                             let trait_name = impl_traits
                                 .get(&parent)
@@ -577,12 +589,6 @@ impl Resolver {
             .insert(name.to_owned(), item);
     }
 
-    /// Resolve a declared type to the workspace type it holds, peeling the
-    /// containers that only wrap a value.
-    pub(super) fn resolve_type_expr(&self, module: NodeId, ty: &TypeExpr) -> Option<ItemId> {
-        self.resolve_type_expr_with_self(module, ty, None)
-    }
-
     /// Follow type aliases (`type A = B`) to the underlying workspace type,
     /// guarding against cyclic aliases.
     pub(super) fn resolve_alias(&self, mut item: ItemId) -> ItemId {
@@ -595,19 +601,11 @@ impl Resolver {
         item
     }
 
-    /// Resolve a declared type, substituting `Self` with `self_type` when inside
-    /// a type or `impl` block, and following type aliases to their target type.
+    /// Resolve a declared type to the workspace type it holds, peeling the
+    /// containers that only wrap a value, substituting `Self` with
+    /// `self_type` when inside a type or `impl` block, and following type
+    /// aliases to their target type.
     pub(super) fn resolve_type_expr_with_self(
-        &self,
-        module: NodeId,
-        ty: &TypeExpr,
-        self_type: Option<ItemId>,
-    ) -> Option<ItemId> {
-        self.resolve_type_expr_raw(module, ty, self_type)
-            .map(|item| self.resolve_alias(item))
-    }
-
-    fn resolve_type_expr_raw(
         &self,
         module: NodeId,
         ty: &TypeExpr,
@@ -618,10 +616,10 @@ impl Resolver {
             return None;
         }
         if peeled.path.last().map(String::as_str) == Some("Self") {
-            return self_type;
+            return self_type.map(|item| self.resolve_alias(item));
         }
         let item = self.resolve_path(module, &peeled.path)?;
-        (self.items[item.index()].kind == ItemKind::Type).then_some(item)
+        (self.items[item.index()].kind == ItemKind::Type).then(|| self.resolve_alias(item))
     }
 
     /// Resolve a (possibly qualified) path written in `module` to the item it
