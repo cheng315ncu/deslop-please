@@ -721,9 +721,14 @@ impl<'a, 't> Extractor<'a, 't> {
         if function.kind() != "identifier" {
             return;
         }
+        // A class method's `cls(...)` makes a value of its own class.
+        let name = match self.text(function) {
+            "cls" => "Self",
+            name => name,
+        };
         self.push_ref(
             function,
-            RawRefKind::Path(vec![self.text(function).to_owned()]),
+            RawRefKind::Path(vec![name.to_owned()]),
             AccessMode::CopyOrRead,
         );
     }

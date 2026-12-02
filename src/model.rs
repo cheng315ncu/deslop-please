@@ -189,6 +189,20 @@ impl Tree {
         a
     }
 
+    /// The module that holds both `a` and `b`, and its children that hold each,
+    /// unless one of the two holds the other or they are in different crates.
+    pub fn siblings(&self, a: NodeId, b: NodeId) -> Option<(NodeId, NodeId, NodeId)> {
+        let parent = self.common_ancestor(a, b);
+        if parent == a || parent == b || self.node(parent).kind == NodeKind::Workspace {
+            return None;
+        }
+        let child = |of: NodeId| {
+            self.ancestors(of)
+                .find(|&node| self.parent(node) == Some(parent))
+        };
+        Some((parent, child(a)?, child(b)?))
+    }
+
     pub fn is_within(&self, id: NodeId, ancestor: NodeId) -> bool {
         self.ancestors(id).any(|a| a == ancestor)
     }
@@ -327,6 +341,9 @@ pub struct Reference {
     /// For a field: the code reaches it through a local its Go function made
     /// a new value of the field's type for and returns, as a constructor does.
     pub fresh: bool,
+    /// For a field: the code names it to give it its value in a struct
+    /// literal, so it builds the value rather than uses it.
+    pub initializes: bool,
     pub test: bool,
 }
 
@@ -482,6 +499,7 @@ pub mod tests {
                 item,
                 copies: false,
                 fresh: false,
+                initializes: false,
                 test: false,
             });
         }

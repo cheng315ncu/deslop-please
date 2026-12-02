@@ -1308,3 +1308,9 @@ fn typescript_functions_envying_an_interface_or_type_alias_are_reported() {
         .collect();
     assert_eq!(keys, ["web/src/app::area", "web/src/app::vol"]);
 }
+
+#[test]
+fn the_repository_passes_its_own_checks() {
+    let result = run_without_path(Path::new(env!("CARGO_MANIFEST_DIR")), &["--json"]);
+    assert_eq!(result.code, Some(0), "{}", result.stdout);
+}

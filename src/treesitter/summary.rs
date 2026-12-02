@@ -299,6 +299,9 @@ pub enum AccessMode {
     MethodCall,
     /// Write, `&mut` borrow, indexing, mutating call, or reaching into the field (`copies = false`).
     Work,
+    /// Naming a field to give it its value in a struct literal (`Point { x: 1 }`),
+    /// which copies nothing out of it (`copies = true`).
+    Initialize,
 }
 
 #[derive(Debug, Clone)]
