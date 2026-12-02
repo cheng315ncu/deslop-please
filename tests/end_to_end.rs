@@ -1201,3 +1201,124 @@ fn silent_fallback_reports_each_frontend_and_preserves_allow_keys() {
     assert_eq!(variant_keys(family, Some("shifted")), keys(&base));
     assert!(variant_keys(family, Some("fixed")).is_empty());
 }
+
+/// The exit code of a run on `variant` of `family`, and each `lint`
+/// diagnostic it reports as `(file, line, key)`, sorted.
+fn lint_findings(
+    family: &str,
+    variant: &str,
+    lint: &str,
+) -> (Option<i32>, Vec<(String, u64, String)>) {
+    let copy = workspace(
+        family,
+        Some(variant),
+        &format!("findings-{family}-{variant}"),
+    );
+    let result = run_without_path(&copy, &["--json"]);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let mut findings: Vec<(String, u64, String)> = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["lint"] == lint)
+        .map(|d| {
+            (
+                d["file"].as_str().unwrap().to_owned(),
+                d["line"].as_u64().unwrap(),
+                d["key"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    findings.sort();
+    (result.code, findings)
+}
+
+/// `(file, line, key)` of an expected diagnostic, its key being `file::subject`.
+fn finding(file: &str, line: u64, subject: &str) -> (String, u64, String) {
+    (file.to_owned(), line, format!("{file}::{subject}"))
+}
+
+#[test]
+fn the_repository_passes_its_own_checks() {
+    let result = run_without_path(Path::new(env!("CARGO_MANIFEST_DIR")), &["--json"]);
+    assert_eq!(result.code, Some(0), "{}", result.stdout);
+}
+
+#[test]
+fn unwrap_or_on_a_user_parse_method_returning_option_is_not_a_silent_fallback() {
+    let found = lint_findings(
+        "silent_fallback_cases",
+        "rust_option_parse",
+        "silent-fallback",
+    );
+    assert_eq!(found, (Some(0), Vec::new()));
+}
+
+#[test]
+fn a_python_tuple_of_narrow_exceptions_is_not_a_broad_fallback() {
+    let found = lint_findings(
+        "silent_fallback_cases",
+        "python_narrow_tuple",
+        "silent-fallback",
+    );
+    assert_eq!(found, (Some(0), Vec::new()));
+}
+
+#[test]
+fn a_go_error_branch_returning_only_a_nil_error_is_not_a_silent_fallback() {
+    let found = lint_findings("silent_fallback_cases", "go_nil_error", "silent-fallback");
+    assert_eq!(found, (Some(0), Vec::new()));
+}
+
+#[test]
+fn rust_bool_literal_defaults_for_errors_are_silent_fallbacks() {
+    let found = lint_findings(
+        "silent_fallback_cases",
+        "rust_bool_default",
+        "silent-fallback",
+    );
+    let expected = vec![
+        finding("src/lib.rs", 2, "verbose::fallback"),
+        finding("src/lib.rs", 8, "quiet::fallback"),
+    ];
+    assert_eq!(found, (Some(1), expected));
+}
+
+#[test]
+fn js_catch_returning_an_empty_object_or_undefined_is_a_silent_fallback() {
+    let found = lint_findings(
+        "silent_fallback_cases",
+        "js_object_undefined",
+        "silent-fallback",
+    );
+    let expected = vec![
+        finding("web/load.ts", 2, "settings::fallback"),
+        finding("web/load.ts", 6, "profile::fallback"),
+    ];
+    assert_eq!(found, (Some(1), expected));
+}
+
+#[test]
+fn a_go_method_error_replaced_by_a_literal_is_a_silent_fallback() {
+    let found = lint_findings(
+        "silent_fallback_cases",
+        "go_method_source",
+        "silent-fallback",
+    );
+    assert_eq!(
+        found,
+        (
+            Some(1),
+            vec![finding("go_case/store.go", 11, "Count::fallback")]
+        )
+    );
+}
+
+#[test]
+fn an_env_var_parse_chain_with_a_literal_default_is_a_silent_fallback() {
+    let found = lint_findings("silent_fallback_cases", "rust_env_chain", "silent-fallback");
+    assert_eq!(
+        found,
+        (Some(1), vec![finding("src/lib.rs", 2, "port::fallback")])
+    );
+}
