@@ -1,69 +1,87 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200" width="800" height="200" role="img" aria-labelledby="silent-fallback-title silent-fallback-desc" xml:lang="en" id="silent-fallback-root">
-  <title id="silent-fallback-title">silent-fallback before and after</title>
-  <desc id="silent-fallback-desc">A broad error handler returns a default value. Propagate the failure and preserve its cause.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" width="800" height="320" role="img" aria-label="silent-fallback: before, rows returns an empty list when reading fails; after, it raises ReadError from the original OSError">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; fill: #1f2328; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .small { font-size: 12px; }
+    .code { font-size: 11px; }
+    .muted { fill: #656d76; }
+    .bold { font-weight: 600; }
+    .canvas { fill: #ffffff; stroke: #d0d7de; }
+    .panel { fill: #f6f8fa; }
+    .mod { fill: #ffffff; stroke: #8c959f; stroke-width: 1.2; }
+    .box { fill: none; stroke: #afb8c1; stroke-width: 1.2; }
+    .private { fill: #ffffff; stroke: #8c959f; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .tree { stroke: #afb8c1; stroke-width: 1.5; fill: none; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .thin { stroke: #8c959f; stroke-width: 1.2; fill: none; }
+    .bad { stroke: #cf222e; stroke-width: 1.8; fill: none; }
+    .good { stroke: #1a7f37; stroke-width: 2; fill: none; }
+    .badtext { fill: #cf222e; }
+    .goodtext { fill: #1a7f37; }
+    .badbox { fill: #ffebe9; stroke: #cf222e; stroke-width: 1.2; }
+    .goodbox { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.2; }
+    .tip-n { fill: #57606a; } .tip-t { fill: #8c959f; } .tip-b { fill: #cf222e; } .tip-g { fill: #1a7f37; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e6edf3; }
+      .muted { fill: #8d96a0; }
+      .canvas { fill: #0d1117; stroke: #30363d; }
+      .panel { fill: #161b22; }
+      .mod, .private { fill: #0d1117; stroke: #6e7681; }
+      .box, .tree { stroke: #484f58; }
+      .edge { stroke: #8d96a0; }
+      .thin { stroke: #6e7681; }
+      .bad { stroke: #f85149; }
+      .good { stroke: #3fb950; }
+      .badtext { fill: #f85149; }
+      .goodtext { fill: #3fb950; }
+      .badbox { fill: #3c1618; stroke: #f85149; }
+      .goodbox { fill: #12261e; stroke: #3fb950; }
+      .tip-n { fill: #8d96a0; } .tip-t { fill: #6e7681; } .tip-b { fill: #f85149; } .tip-g { fill: #3fb950; }
+    }
+  </style>
   <defs>
-      <style>
-      #silent-fallback-root { color-scheme: light dark;
-      --paper: #ffffff;
-      --ink: #1f2328;
-      --muted: #656d76;
-      --border: #d0d7de;
-      --panel: #f6f8fa;
-      --node: #8c959f;
-      --edge: #57606a;
-      --bad: #cf222e;
-      --bad-fill: #ffebe9;
-      --good: #1a7f37;
-      --good-fill: #dafbe1;
-      --link: #0969da;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
-      @media (prefers-color-scheme: dark) {
-#silent-fallback-root { --paper: #0d1117;
-        --ink: #e6edf3;
-        --muted: #8d96a0;
-        --border: #30363d;
-        --panel: #161b22;
-        --node: #6e7681;
-        --edge: #8d96a0;
-        --bad: #f85149;
-        --bad-fill: #3c1618;
-        --good: #3fb950;
-        --good-fill: #12261e;
-        --link: #58a6ff; }
-}
-      #silent-fallback-root text { fill: var(--ink); font: 13px var(--sans); }
-      #silent-fallback-root .mono, #silent-fallback-root .code { font-family: var(--mono); }
-      #silent-fallback-root .code { font-size: 13px; white-space: pre; }
-      #silent-fallback-root .bold { font-weight: 600; }
-      #silent-fallback-root .muted { fill: var(--muted); }
-      #silent-fallback-root .canvas { fill: var(--paper); stroke: var(--border); }
-      #silent-fallback-root .panel { fill: var(--panel); }
-      #silent-fallback-root .mod { fill: var(--paper); stroke: var(--node); stroke-width: 1.2; }
-      #silent-fallback-root .edge { fill: none; stroke: var(--edge); stroke-width: 1.5; }
-      #silent-fallback-root .tip { fill: var(--edge); }
-      #silent-fallback-root .badbox { fill: var(--bad-fill); stroke: var(--bad); stroke-width: 1.2; }
-      #silent-fallback-root .goodbox { fill: var(--good-fill); stroke: var(--good); stroke-width: 1.2; }
-      #silent-fallback-root .badtext { fill: var(--bad); }
-      #silent-fallback-root .goodtext { fill: var(--good); }</style>
+    <marker id="n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-n"/></marker>
+    <marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-t"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-b"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-g"/></marker>
   </defs>
-  <rect class="canvas" x="0.5" y="0.5" width="799" height="199" rx="8" />
-  <rect class="panel" x="12" y="44" width="376" height="144" rx="6" />
-  <rect class="panel" x="412" y="44" width="376" height="144" rx="6" />
-  <rect class="badbox" x="24" y="54" width="64" height="24" rx="12" />
-  <text class="bold badtext" x="56" y="70" text-anchor="middle">Before</text>
-  <rect class="goodbox" x="424" y="54" width="56" height="24" rx="12" />
-  <text class="bold goodtext" x="452" y="70" text-anchor="middle">After</text>
-  <text class="mono bold" x="24" y="32">silent-fallback</text>
-  <text class="muted" x="24" y="104">A broad error handler returns a default value</text>
-  <text class="bold" x="424" y="104">Preserve the failure and its cause</text>
-  <rect class="mod" x="24" y="114" width="352" height="64" rx="5" />
-  <rect class="mod" x="424" y="114" width="352" height="64" rx="5" />
-  <text class="code" x="36" y="133" xml:space="preserve">try: return read_rows(path)</text>
-  <text class="code" x="36" y="151" xml:space="preserve">except OSError:</text>
-  <text class="code" x="36" y="169" xml:space="preserve">    return []</text>
-  <text class="code" x="436" y="133" xml:space="preserve">try: return read_rows(path)</text>
-  <text class="code" x="436" y="151" xml:space="preserve">except OSError as cause:</text>
-  <text class="code" x="436" y="169" xml:space="preserve">    raise ReadError(path) from cause</text>
+  <rect class="canvas" x="0.5" y="0.5" width="799" height="319" rx="8"/>
+  <rect class="panel" x="10" y="10" width="380" height="300" rx="6"/>
+  <rect class="panel" x="410" y="10" width="380" height="300" rx="6"/>
+  <rect class="badbox" x="22" y="20" width="64" height="22" rx="11"/>
+  <text class="bold small badtext" x="54" y="35" text-anchor="middle">Before</text>
+  <rect class="goodbox" x="422" y="20" width="56" height="22" rx="11"/>
+  <text class="bold small goodtext" x="450" y="35" text-anchor="middle">After</text>
+  <!-- Before -->
+  <path class="edge" d="M140.0,94.0 L140.0,143.5" marker-end="url(#n)"/>
+  <path class="thin" d="M245.5,180.0 L267.0,180.0" marker-end="url(#t)"/>
+  <path class="bad" d="M140.0,214.5 L140.0,259.0" marker-end="url(#b)"/>
+  <rect class="mod" x="90.0" y="67.0" width="100.0" height="26" rx="5"/>
+  <text class="mono" x="140.0" y="84" text-anchor="middle">report()</text>
+  <rect class="badbox" x="35.5" y="146.5" width="209.0" height="67" rx="5"/>
+  <text class="mono bold badtext" x="140.0" y="162.5" text-anchor="middle">rows()</text>
+  <text class="mono code muted" x="140.0" y="177.5" text-anchor="middle">try: return read_rows(path)</text>
+  <text class="mono code muted" x="140.0" y="192.5" text-anchor="middle">except OSError:</text>
+  <text class="mono code muted" x="140.0" y="207.5" text-anchor="middle">return []</text>
+  <rect class="badbox" x="110.0" y="262.0" width="60.0" height="26" rx="5"/>
+  <text class="mono badtext" x="140.0" y="279" text-anchor="middle">[]</text>
+  <rect class="mod" x="270.0" y="167.0" width="100.0" height="26" rx="5"/>
+  <text class="mono" x="320.0" y="184" text-anchor="middle">read_rows()</text>
+  <text class="small muted" x="375" y="35" text-anchor="end">an empty list hides the failure</text>
+  <!-- After -->
+  <path class="edge" d="M540.0,94.0 L540.0,143.5" marker-end="url(#n)"/>
+  <path class="thin" d="M663.0,180.0 L679.0,180.0" marker-end="url(#t)"/>
+  <path class="good" d="M540.0,214.5 L540.0,259.0" marker-end="url(#g)"/>
+  <rect class="mod" x="490.0" y="67.0" width="100.0" height="26" rx="5"/>
+  <text class="mono" x="540.0" y="84" text-anchor="middle">report()</text>
+  <rect class="goodbox" x="418.0" y="146.5" width="244.0" height="67" rx="5"/>
+  <text class="mono bold goodtext" x="540.0" y="162.5" text-anchor="middle">rows()</text>
+  <text class="mono code muted" x="540.0" y="177.5" text-anchor="middle">try: return read_rows(path)</text>
+  <text class="mono code muted" x="540.0" y="192.5" text-anchor="middle">except OSError as cause:</text>
+  <text class="mono code muted" x="540.0" y="207.5" text-anchor="middle">raise ReadError(path) from cause</text>
+  <rect class="goodbox" x="490.0" y="262.0" width="100.0" height="26" rx="5"/>
+  <text class="mono goodtext" x="540.0" y="279" text-anchor="middle">ReadError</text>
+  <rect class="mod" x="682.0" y="167.0" width="96.0" height="26" rx="5"/>
+  <text class="mono" x="730.0" y="184" text-anchor="middle">read_rows()</text>
+  <text class="small muted" x="775" y="35" text-anchor="end">ReadError keeps the cause</text>
 </svg>

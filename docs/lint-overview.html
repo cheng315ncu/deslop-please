@@ -82,20 +82,20 @@
     <h2 id="lint-overview-calls-heading">Calls and parameters</h2>
     <div class="diagram" tabindex="0" role="region" aria-labelledby="lint-overview-calls-heading">
       <a id="pass-through-chain" href="lint-overview/pass-through-chain.svg">
-        <img src="lint-overview/pass-through-chain.svg" width="800" height="200"
-             alt="pass-through-chain. Several functions only forward the call. The entry point can call the implementation directly.">
+        <img src="lint-overview/pass-through-chain.svg" width="800" height="320"
+             alt="pass-through-chain: before, run calls dispatch, which only forwards to parse; after, run calls parse directly">
       </a>
       <a id="thin-wrapper" href="lint-overview/thin-wrapper.svg">
-        <img src="lint-overview/thin-wrapper.svg" width="800" height="200"
-             alt="thin-wrapper. Most public methods just forward calls or return fields. This example uses the underlying Map directly.">
+        <img src="lint-overview/thin-wrapper.svg" width="800" height="320"
+             alt="thin-wrapper: before, get, set, has and clear of Cache only forward to the same methods of Map; after, app creates a Map and calls it directly">
       </a>
       <a id="tramp-data" href="lint-overview/tramp-data.svg">
-        <img src="lint-overview/tramp-data.svg" width="800" height="200"
-             alt="tramp-data. The same argument passes untouched through several calls. Pass it directly to the function that uses it.">
+        <img src="lint-overview/tramp-data.svg" width="800" height="320"
+             alt="tramp-data: before, trace_id passes untouched through decode and route on its way to send; after, handle passes trace_id to send directly">
       </a>
       <a id="boolean-trap" href="lint-overview/boolean-trap.svg">
-        <img src="lint-overview/boolean-trap.svg" width="800" height="200"
-             alt="boolean-trap. A long parameter list or several positional booleans make a call hard to read. An options object gives each flag a name.">
+        <img src="lint-overview/boolean-trap.svg" width="800" height="320"
+             alt="boolean-trap: before, main calls render with three positional booleans; after, it passes an options object that names cache, trace and pretty">
       </a>
     </div>
   </section>
@@ -103,20 +103,20 @@
     <h2 id="lint-overview-structure-heading">Modules and abstractions</h2>
     <div class="diagram" tabindex="0" role="region" aria-labelledby="lint-overview-structure-heading">
       <a id="junk-drawer" href="lint-overview/junk-drawer.svg">
-        <img src="lint-overview/junk-drawer.svg" width="800" height="200"
-             alt="junk-drawer. One module exposes several unrelated helpers. Group the helpers into modules with clear responsibilities.">
+        <img src="lint-overview/junk-drawer.svg" width="800" height="320"
+             alt="junk-drawer: before, utils holds nine unrelated helpers; after, they are grouped into io, render, crypto and jobs">
       </a>
       <a id="feature-envy" href="lint-overview/feature-envy.svg">
-        <img src="lint-overview/feature-envy.svg" width="800" height="200"
-             alt="feature-envy. A function works mostly with another type or module. Move the behavior to the code that owns the data.">
+        <img src="lint-overview/feature-envy.svg" width="800" height="320"
+             alt="feature-envy: before, total in pricing reads the items, tax, shipping and discount of Order; after, total moves into Order and checkout calls it">
       </a>
       <a id="speculative-abstraction" href="lint-overview/speculative-abstraction.svg">
-        <img src="lint-overview/speculative-abstraction.svg" width="800" height="200"
-             alt="speculative-abstraction. An internal contract has zero or one implementation. In this example, the caller can use DiskStorage directly.">
+        <img src="lint-overview/speculative-abstraction.svg" width="800" height="320"
+             alt="speculative-abstraction: before, report calls the Storage interface, whose only implementation is DiskStorage; after, report calls DiskStorage directly">
       </a>
       <a id="structural-clone" href="lint-overview/structural-clone.svg">
-        <img src="lint-overview/structural-clone.svg" width="800" height="200"
-             alt="structural-clone. Functions in different files have the same normalized body. Extract the shared logic into one function.">
+        <img src="lint-overview/structural-clone.svg" width="800" height="320"
+             alt="structural-clone: before, normalize_rows in csv.py and normalize_items in tsv.py have the same body; after, both files call normalize in rows.py">
       </a>
     </div>
   </section>
@@ -124,20 +124,20 @@
     <h2 id="lint-overview-signals-heading">Errors, comments, and tests</h2>
     <div class="diagram" tabindex="0" role="region" aria-labelledby="lint-overview-signals-heading">
       <a id="swallowed-error" href="lint-overview/swallowed-error.svg">
-        <img src="lint-overview/swallowed-error.svg" width="800" height="200"
-             alt="swallowed-error. An error is discarded or merely logged. Let the original error reach the caller.">
+        <img src="lint-overview/swallowed-error.svg" width="800" height="320"
+             alt="swallowed-error: before, load catches every error from read and only logs it; after, load returns what read returns and the error reaches main">
       </a>
       <a id="silent-fallback" href="lint-overview/silent-fallback.svg">
-        <img src="lint-overview/silent-fallback.svg" width="800" height="200"
-             alt="silent-fallback. A broad error handler returns a default value. Propagate the failure and preserve its cause.">
+        <img src="lint-overview/silent-fallback.svg" width="800" height="320"
+             alt="silent-fallback: before, rows returns an empty list when reading fails; after, it raises ReadError from the original OSError">
       </a>
       <a id="parrot-comment" href="lint-overview/parrot-comment.svg">
-        <img src="lint-overview/parrot-comment.svg" width="800" height="200"
-             alt="parrot-comment. A comment restates the next line of code. Explain the constraint behind that line.">
+        <img src="lint-overview/parrot-comment.svg" width="800" height="320"
+             alt="parrot-comment: before, the comment above queue.append restates it; after, the comment says replay must preserve arrival order">
       </a>
       <a id="hollow-test" href="lint-overview/hollow-test.svg">
-        <img src="lint-overview/hollow-test.svg" width="800" height="200"
-             alt="hollow-test. A test can pass without exercising production behavior. Assert the result of the production code.">
+        <img src="lint-overview/hollow-test.svg" width="800" height="320"
+             alt="hollow-test: before, test_port asserts True and never calls parse_port; after, it asserts that parse_port returns 443">
       </a>
     </div>
   </section>
@@ -145,8 +145,8 @@
     <h2 id="lint-overview-verification-heading">Corpus and verification</h2>
     <div class="diagram" tabindex="0" role="region" aria-labelledby="lint-overview-verification-heading">
       <a id="verification" href="lint-overview/verification.svg">
-        <img src="lint-overview/verification.svg" width="800" height="132"
-             alt="The corpus provides cases for all four language frontends. A marker verifier compares expect and clean annotations with JSON diagnostics.">
+        <img src="lint-overview/verification.svg" width="800" height="320"
+             alt="verification: the marker verifier compares the expect and clean markers of the test corpus with the JSON diagnostics of deslop-please and reports misses, false positives and unmarked findings">
       </a>
     </div>
   </section>

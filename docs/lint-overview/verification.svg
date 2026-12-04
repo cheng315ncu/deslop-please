@@ -1,66 +1,71 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 132" width="800" height="132" role="img" aria-labelledby="lint-overview-verification-title lint-overview-verification-desc" xml:lang="en" id="verification-root">
-  <title id="lint-overview-verification-title">Test corpus and marker verification</title>
-  <desc id="lint-overview-verification-desc">The corpus provides cases for all four language frontends. A marker verifier compares expect and clean annotations with JSON diagnostics.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" width="800" height="320" role="img" aria-label="verification: the marker verifier compares the expect and clean markers of the test corpus with the JSON diagnostics of deslop-please and reports misses, false positives and unmarked findings">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; fill: #1f2328; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .small { font-size: 12px; }
+    .code { font-size: 11px; }
+    .muted { fill: #656d76; }
+    .bold { font-weight: 600; }
+    .canvas { fill: #ffffff; stroke: #d0d7de; }
+    .panel { fill: #f6f8fa; }
+    .mod { fill: #ffffff; stroke: #8c959f; stroke-width: 1.2; }
+    .box { fill: none; stroke: #afb8c1; stroke-width: 1.2; }
+    .private { fill: #ffffff; stroke: #8c959f; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .tree { stroke: #afb8c1; stroke-width: 1.5; fill: none; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .thin { stroke: #8c959f; stroke-width: 1.2; fill: none; }
+    .bad { stroke: #cf222e; stroke-width: 1.8; fill: none; }
+    .good { stroke: #1a7f37; stroke-width: 2; fill: none; }
+    .badtext { fill: #cf222e; }
+    .goodtext { fill: #1a7f37; }
+    .badbox { fill: #ffebe9; stroke: #cf222e; stroke-width: 1.2; }
+    .goodbox { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.2; }
+    .tip-n { fill: #57606a; } .tip-t { fill: #8c959f; } .tip-b { fill: #cf222e; } .tip-g { fill: #1a7f37; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e6edf3; }
+      .muted { fill: #8d96a0; }
+      .canvas { fill: #0d1117; stroke: #30363d; }
+      .panel { fill: #161b22; }
+      .mod, .private { fill: #0d1117; stroke: #6e7681; }
+      .box, .tree { stroke: #484f58; }
+      .edge { stroke: #8d96a0; }
+      .thin { stroke: #6e7681; }
+      .bad { stroke: #f85149; }
+      .good { stroke: #3fb950; }
+      .badtext { fill: #f85149; }
+      .goodtext { fill: #3fb950; }
+      .badbox { fill: #3c1618; stroke: #f85149; }
+      .goodbox { fill: #12261e; stroke: #3fb950; }
+      .tip-n { fill: #8d96a0; } .tip-t { fill: #6e7681; } .tip-b { fill: #f85149; } .tip-g { fill: #3fb950; }
+    }
+  </style>
   <defs>
-      <style>
-      #verification-root { color-scheme: light dark;
-      --paper: #ffffff;
-      --ink: #1f2328;
-      --muted: #656d76;
-      --border: #d0d7de;
-      --panel: #f6f8fa;
-      --node: #8c959f;
-      --edge: #57606a;
-      --bad: #cf222e;
-      --bad-fill: #ffebe9;
-      --good: #1a7f37;
-      --good-fill: #dafbe1;
-      --link: #0969da;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
-      @media (prefers-color-scheme: dark) {
-#verification-root { --paper: #0d1117;
-        --ink: #e6edf3;
-        --muted: #8d96a0;
-        --border: #30363d;
-        --panel: #161b22;
-        --node: #6e7681;
-        --edge: #8d96a0;
-        --bad: #f85149;
-        --bad-fill: #3c1618;
-        --good: #3fb950;
-        --good-fill: #12261e;
-        --link: #58a6ff; }
-}
-      #verification-root text { fill: var(--ink); font: 13px var(--sans); }
-      #verification-root .mono, #verification-root .code { font-family: var(--mono); }
-      #verification-root .code { font-size: 13px; white-space: pre; }
-      #verification-root .bold { font-weight: 600; }
-      #verification-root .muted { fill: var(--muted); }
-      #verification-root .canvas { fill: var(--paper); stroke: var(--border); }
-      #verification-root .panel { fill: var(--panel); }
-      #verification-root .mod { fill: var(--paper); stroke: var(--node); stroke-width: 1.2; }
-      #verification-root .edge { fill: none; stroke: var(--edge); stroke-width: 1.5; }
-      #verification-root .tip { fill: var(--edge); }
-      #verification-root .badbox { fill: var(--bad-fill); stroke: var(--bad); stroke-width: 1.2; }
-      #verification-root .goodbox { fill: var(--good-fill); stroke: var(--good); stroke-width: 1.2; }
-      #verification-root .badtext { fill: var(--bad); }
-      #verification-root .goodtext { fill: var(--good); }</style>
-    <marker id="verification-lint-overview-verification-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path class="tip" d="M0,0 L10,5 L0,10 Z" />
-    </marker>
+    <marker id="n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-n"/></marker>
+    <marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-t"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-b"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-g"/></marker>
   </defs>
-  <rect class="canvas" x="0.5" y="0.5" width="799" height="131" rx="8" />
-  <rect class="panel" x="12" y="12" width="776" height="108" rx="6" />
-  <path class="edge" d="M328,72 H472" marker-end="url(#verification-lint-overview-verification-arrow)" />
-  <text class="mono muted" x="400" y="59" text-anchor="middle">expect: / clean:</text>
-  <rect class="mod" x="24" y="32" width="304" height="76" rx="5" />
-  <rect class="mod" x="472" y="32" width="304" height="76" rx="5" />
-  <text class="bold" x="36" y="54" xml:space="preserve">Test corpus</text>
-  <text class="muted" x="36" y="75" xml:space="preserve">Rust · Go · Python · TypeScript/JavaScript</text>
-  <text class="muted" x="36" y="94" xml:space="preserve">Expected findings and clean controls</text>
-  <text class="bold" x="484" y="54">Marker verifier</text>
-  <text class="muted" x="484" y="75">Matches markers to JSON diagnostics</text>
-  <text class="muted" x="484" y="94">Misses, false positives, unmarked hits</text>
+  <rect class="canvas" x="0.5" y="0.5" width="799" height="319" rx="8"/>
+  <rect class="panel" x="10" y="10" width="780" height="300" rx="6"/>
+  <path class="thin" d="M140.0,137.0 L140.0,223.5" marker-end="url(#t)"/>
+  <path class="edge" d="M242.0,132.9 L364.5,160.3" marker-end="url(#n)"/>
+  <path class="edge" d="M196.5,231.4 L364.5,190.8" marker-end="url(#n)"/>
+  <path class="edge" d="M493.5,175.0 L597.5,175.0" marker-end="url(#n)"/>
+  <rect class="mod" x="39.0" y="84.0" width="202.0" height="52" rx="5"/>
+  <text class="mono bold" x="140.0" y="100.0" text-anchor="middle">test corpus</text>
+  <text class="mono code muted" x="140.0" y="115.0" text-anchor="middle">Rust · Go · Python · TS/JS</text>
+  <text class="mono code muted" x="140.0" y="130.0" text-anchor="middle">expect: and clean: markers</text>
+  <rect class="mod" x="84.5" y="226.5" width="111.0" height="37" rx="5"/>
+  <text class="mono bold" x="140.0" y="242.5" text-anchor="middle">deslop-please</text>
+  <text class="mono code muted" x="140.0" y="257.5" text-anchor="middle">--json</text>
+  <rect class="goodbox" x="367.5" y="149.0" width="125.0" height="52" rx="5"/>
+  <text class="mono bold goodtext" x="430.0" y="165.0" text-anchor="middle">marker verifier</text>
+  <text class="mono code muted" x="430.0" y="180.0" text-anchor="middle">matches markers</text>
+  <text class="mono code muted" x="430.0" y="195.0" text-anchor="middle">to diagnostics</text>
+  <rect class="mod" x="600.5" y="141.5" width="139.0" height="67" rx="5"/>
+  <text class="mono bold" x="670.0" y="157.5" text-anchor="middle">report</text>
+  <text class="mono code muted" x="670.0" y="172.5" text-anchor="middle">misses</text>
+  <text class="mono code muted" x="670.0" y="187.5" text-anchor="middle">false positives</text>
+  <text class="mono code muted" x="670.0" y="202.5" text-anchor="middle">unmarked findings</text>
+  <text class="small muted" x="785" y="35" text-anchor="end">the corpus checks each lint in all four frontends</text>
 </svg>

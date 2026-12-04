@@ -1,67 +1,84 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200" width="800" height="200" role="img" aria-labelledby="tramp-data-title tramp-data-desc" xml:lang="en" id="tramp-data-root">
-  <title id="tramp-data-title">tramp-data before and after</title>
-  <desc id="tramp-data-desc">The same argument passes untouched through several calls. Pass it directly to the function that uses it.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" width="800" height="320" role="img" aria-label="tramp-data: before, trace_id passes untouched through decode and route on its way to send; after, handle passes trace_id to send directly">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; fill: #1f2328; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .small { font-size: 12px; }
+    .code { font-size: 11px; }
+    .muted { fill: #656d76; }
+    .bold { font-weight: 600; }
+    .canvas { fill: #ffffff; stroke: #d0d7de; }
+    .panel { fill: #f6f8fa; }
+    .mod { fill: #ffffff; stroke: #8c959f; stroke-width: 1.2; }
+    .box { fill: none; stroke: #afb8c1; stroke-width: 1.2; }
+    .private { fill: #ffffff; stroke: #8c959f; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .tree { stroke: #afb8c1; stroke-width: 1.5; fill: none; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .thin { stroke: #8c959f; stroke-width: 1.2; fill: none; }
+    .bad { stroke: #cf222e; stroke-width: 1.8; fill: none; }
+    .good { stroke: #1a7f37; stroke-width: 2; fill: none; }
+    .badtext { fill: #cf222e; }
+    .goodtext { fill: #1a7f37; }
+    .badbox { fill: #ffebe9; stroke: #cf222e; stroke-width: 1.2; }
+    .goodbox { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.2; }
+    .tip-n { fill: #57606a; } .tip-t { fill: #8c959f; } .tip-b { fill: #cf222e; } .tip-g { fill: #1a7f37; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e6edf3; }
+      .muted { fill: #8d96a0; }
+      .canvas { fill: #0d1117; stroke: #30363d; }
+      .panel { fill: #161b22; }
+      .mod, .private { fill: #0d1117; stroke: #6e7681; }
+      .box, .tree { stroke: #484f58; }
+      .edge { stroke: #8d96a0; }
+      .thin { stroke: #6e7681; }
+      .bad { stroke: #f85149; }
+      .good { stroke: #3fb950; }
+      .badtext { fill: #f85149; }
+      .goodtext { fill: #3fb950; }
+      .badbox { fill: #3c1618; stroke: #f85149; }
+      .goodbox { fill: #12261e; stroke: #3fb950; }
+      .tip-n { fill: #8d96a0; } .tip-t { fill: #6e7681; } .tip-b { fill: #f85149; } .tip-g { fill: #3fb950; }
+    }
+  </style>
   <defs>
-      <style>
-      #tramp-data-root { color-scheme: light dark;
-      --paper: #ffffff;
-      --ink: #1f2328;
-      --muted: #656d76;
-      --border: #d0d7de;
-      --panel: #f6f8fa;
-      --node: #8c959f;
-      --edge: #57606a;
-      --bad: #cf222e;
-      --bad-fill: #ffebe9;
-      --good: #1a7f37;
-      --good-fill: #dafbe1;
-      --link: #0969da;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
-      @media (prefers-color-scheme: dark) {
-#tramp-data-root { --paper: #0d1117;
-        --ink: #e6edf3;
-        --muted: #8d96a0;
-        --border: #30363d;
-        --panel: #161b22;
-        --node: #6e7681;
-        --edge: #8d96a0;
-        --bad: #f85149;
-        --bad-fill: #3c1618;
-        --good: #3fb950;
-        --good-fill: #12261e;
-        --link: #58a6ff; }
-}
-      #tramp-data-root text { fill: var(--ink); font: 13px var(--sans); }
-      #tramp-data-root .mono, #tramp-data-root .code { font-family: var(--mono); }
-      #tramp-data-root .code { font-size: 13px; white-space: pre; }
-      #tramp-data-root .bold { font-weight: 600; }
-      #tramp-data-root .muted { fill: var(--muted); }
-      #tramp-data-root .canvas { fill: var(--paper); stroke: var(--border); }
-      #tramp-data-root .panel { fill: var(--panel); }
-      #tramp-data-root .mod { fill: var(--paper); stroke: var(--node); stroke-width: 1.2; }
-      #tramp-data-root .edge { fill: none; stroke: var(--edge); stroke-width: 1.5; }
-      #tramp-data-root .tip { fill: var(--edge); }
-      #tramp-data-root .badbox { fill: var(--bad-fill); stroke: var(--bad); stroke-width: 1.2; }
-      #tramp-data-root .goodbox { fill: var(--good-fill); stroke: var(--good); stroke-width: 1.2; }
-      #tramp-data-root .badtext { fill: var(--bad); }
-      #tramp-data-root .goodtext { fill: var(--good); }</style>
+    <marker id="n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-n"/></marker>
+    <marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-t"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-b"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-g"/></marker>
   </defs>
-  <rect class="canvas" x="0.5" y="0.5" width="799" height="199" rx="8" />
-  <rect class="panel" x="12" y="44" width="376" height="144" rx="6" />
-  <rect class="panel" x="412" y="44" width="376" height="144" rx="6" />
-  <rect class="badbox" x="24" y="54" width="64" height="24" rx="12" />
-  <text class="bold badtext" x="56" y="70" text-anchor="middle">Before</text>
-  <rect class="goodbox" x="424" y="54" width="56" height="24" rx="12" />
-  <text class="bold goodtext" x="452" y="70" text-anchor="middle">After</text>
-  <text class="mono bold" x="24" y="32">tramp-data</text>
-  <text class="muted" x="24" y="104">An argument passes untouched through several calls</text>
-  <text class="bold" x="424" y="104">Pass the argument where it is used</text>
-  <rect class="mod" x="24" y="114" width="352" height="64" rx="5" />
-  <rect class="mod" x="424" y="114" width="352" height="64" rx="5" />
-  <text class="code" x="36" y="142" xml:space="preserve">handle → decode → route → send</text>
-  <text class="muted" x="36" y="160" xml:space="preserve">trace_id passes unchanged through three calls</text>
-  <text class="code" x="436" y="142" xml:space="preserve">payload = route(decode(raw))</text>
-  <text class="code" x="436" y="160" xml:space="preserve">send(payload, trace_id)</text>
+  <rect class="canvas" x="0.5" y="0.5" width="799" height="319" rx="8"/>
+  <rect class="panel" x="10" y="10" width="380" height="300" rx="6"/>
+  <rect class="panel" x="410" y="10" width="380" height="300" rx="6"/>
+  <rect class="badbox" x="22" y="20" width="64" height="22" rx="11"/>
+  <text class="bold small badtext" x="54" y="35" text-anchor="middle">Before</text>
+  <rect class="goodbox" x="422" y="20" width="56" height="22" rx="11"/>
+  <text class="bold small goodtext" x="450" y="35" text-anchor="middle">After</text>
+  <!-- Before -->
+  <path class="bad" d="M200.0,104.0 L200.0,136.0" marker-end="url(#b)"/>
+  <path class="bad" d="M200.0,166.0 L200.0,198.0" marker-end="url(#b)"/>
+  <path class="bad" d="M200.0,228.0 L200.0,260.0" marker-end="url(#b)"/>
+  <rect class="mod" x="100.0" y="77.0" width="200.0" height="26" rx="5"/>
+  <text class="mono" x="200.0" y="94" text-anchor="middle">handle(raw, trace_id)</text>
+  <rect class="badbox" x="100.0" y="139.0" width="200.0" height="26" rx="5"/>
+  <text class="mono badtext" x="200.0" y="156" text-anchor="middle">decode(raw, trace_id)</text>
+  <rect class="badbox" x="100.0" y="201.0" width="200.0" height="26" rx="5"/>
+  <text class="mono badtext" x="200.0" y="218" text-anchor="middle">route(msg, trace_id)</text>
+  <rect class="mod" x="100.0" y="263.0" width="200.0" height="26" rx="5"/>
+  <text class="mono" x="200.0" y="280" text-anchor="middle">send(msg, trace_id)</text>
+  <text class="small muted" x="375" y="35" text-anchor="end">decode and route only pass trace_id along</text>
+  <!-- After -->
+  <path class="thin" d="M597.5,147.8 L659.5,126.0" marker-end="url(#t)"/>
+  <path class="thin" d="M597.5,175.0 L647.0,175.0" marker-end="url(#t)"/>
+  <path class="good" d="M597.5,202.2 L659.5,224.0" marker-end="url(#g)"/>
+  <rect class="goodbox" x="443.5" y="141.5" width="153.0" height="67" rx="5"/>
+  <text class="mono bold goodtext" x="520.0" y="157.5" text-anchor="middle">handle()</text>
+  <text class="mono code muted" x="520.0" y="172.5" text-anchor="middle">msg = decode(raw)</text>
+  <text class="mono code muted" x="520.0" y="187.5" text-anchor="middle">out = route(msg)</text>
+  <text class="mono code muted" x="520.0" y="202.5" text-anchor="middle">send(out, trace_id)</text>
+  <rect class="mod" x="650.0" y="97.0" width="110.0" height="26" rx="5"/>
+  <text class="mono" x="705.0" y="114" text-anchor="middle">decode(raw)</text>
+  <rect class="mod" x="650.0" y="162.0" width="110.0" height="26" rx="5"/>
+  <text class="mono" x="705.0" y="179" text-anchor="middle">route(msg)</text>
+  <rect class="mod" x="640.0" y="227.0" width="130.0" height="26" rx="5"/>
+  <text class="mono" x="705.0" y="244" text-anchor="middle">send(trace_id)</text>
+  <text class="small muted" x="775" y="35" text-anchor="end">handle passes trace_id to send itself</text>
 </svg>

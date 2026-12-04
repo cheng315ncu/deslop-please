@@ -1,69 +1,103 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200" width="800" height="200" role="img" aria-labelledby="feature-envy-title feature-envy-desc" xml:lang="en" id="feature-envy-root">
-  <title id="feature-envy-title">feature-envy before and after</title>
-  <desc id="feature-envy-desc">A function works mostly with another type or module. Move the behavior to the code that owns the data.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" width="800" height="320" role="img" aria-label="feature-envy: before, total in pricing reads the items, tax, shipping and discount of Order; after, total moves into Order and checkout calls it">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; fill: #1f2328; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .small { font-size: 12px; }
+    .code { font-size: 11px; }
+    .muted { fill: #656d76; }
+    .bold { font-weight: 600; }
+    .canvas { fill: #ffffff; stroke: #d0d7de; }
+    .panel { fill: #f6f8fa; }
+    .mod { fill: #ffffff; stroke: #8c959f; stroke-width: 1.2; }
+    .box { fill: none; stroke: #afb8c1; stroke-width: 1.2; }
+    .private { fill: #ffffff; stroke: #8c959f; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .tree { stroke: #afb8c1; stroke-width: 1.5; fill: none; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .thin { stroke: #8c959f; stroke-width: 1.2; fill: none; }
+    .bad { stroke: #cf222e; stroke-width: 1.8; fill: none; }
+    .good { stroke: #1a7f37; stroke-width: 2; fill: none; }
+    .badtext { fill: #cf222e; }
+    .goodtext { fill: #1a7f37; }
+    .badbox { fill: #ffebe9; stroke: #cf222e; stroke-width: 1.2; }
+    .goodbox { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.2; }
+    .tip-n { fill: #57606a; } .tip-t { fill: #8c959f; } .tip-b { fill: #cf222e; } .tip-g { fill: #1a7f37; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e6edf3; }
+      .muted { fill: #8d96a0; }
+      .canvas { fill: #0d1117; stroke: #30363d; }
+      .panel { fill: #161b22; }
+      .mod, .private { fill: #0d1117; stroke: #6e7681; }
+      .box, .tree { stroke: #484f58; }
+      .edge { stroke: #8d96a0; }
+      .thin { stroke: #6e7681; }
+      .bad { stroke: #f85149; }
+      .good { stroke: #3fb950; }
+      .badtext { fill: #f85149; }
+      .goodtext { fill: #3fb950; }
+      .badbox { fill: #3c1618; stroke: #f85149; }
+      .goodbox { fill: #12261e; stroke: #3fb950; }
+      .tip-n { fill: #8d96a0; } .tip-t { fill: #6e7681; } .tip-b { fill: #f85149; } .tip-g { fill: #3fb950; }
+    }
+  </style>
   <defs>
-      <style>
-      #feature-envy-root { color-scheme: light dark;
-      --paper: #ffffff;
-      --ink: #1f2328;
-      --muted: #656d76;
-      --border: #d0d7de;
-      --panel: #f6f8fa;
-      --node: #8c959f;
-      --edge: #57606a;
-      --bad: #cf222e;
-      --bad-fill: #ffebe9;
-      --good: #1a7f37;
-      --good-fill: #dafbe1;
-      --link: #0969da;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
-      @media (prefers-color-scheme: dark) {
-#feature-envy-root { --paper: #0d1117;
-        --ink: #e6edf3;
-        --muted: #8d96a0;
-        --border: #30363d;
-        --panel: #161b22;
-        --node: #6e7681;
-        --edge: #8d96a0;
-        --bad: #f85149;
-        --bad-fill: #3c1618;
-        --good: #3fb950;
-        --good-fill: #12261e;
-        --link: #58a6ff; }
-}
-      #feature-envy-root text { fill: var(--ink); font: 13px var(--sans); }
-      #feature-envy-root .mono, #feature-envy-root .code { font-family: var(--mono); }
-      #feature-envy-root .code { font-size: 13px; white-space: pre; }
-      #feature-envy-root .bold { font-weight: 600; }
-      #feature-envy-root .muted { fill: var(--muted); }
-      #feature-envy-root .canvas { fill: var(--paper); stroke: var(--border); }
-      #feature-envy-root .panel { fill: var(--panel); }
-      #feature-envy-root .mod { fill: var(--paper); stroke: var(--node); stroke-width: 1.2; }
-      #feature-envy-root .edge { fill: none; stroke: var(--edge); stroke-width: 1.5; }
-      #feature-envy-root .tip { fill: var(--edge); }
-      #feature-envy-root .badbox { fill: var(--bad-fill); stroke: var(--bad); stroke-width: 1.2; }
-      #feature-envy-root .goodbox { fill: var(--good-fill); stroke: var(--good); stroke-width: 1.2; }
-      #feature-envy-root .badtext { fill: var(--bad); }
-      #feature-envy-root .goodtext { fill: var(--good); }</style>
+    <marker id="n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-n"/></marker>
+    <marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-t"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-b"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="tip-g"/></marker>
   </defs>
-  <rect class="canvas" x="0.5" y="0.5" width="799" height="199" rx="8" />
-  <rect class="panel" x="12" y="44" width="376" height="144" rx="6" />
-  <rect class="panel" x="412" y="44" width="376" height="144" rx="6" />
-  <rect class="badbox" x="24" y="54" width="64" height="24" rx="12" />
-  <text class="bold badtext" x="56" y="70" text-anchor="middle">Before</text>
-  <rect class="goodbox" x="424" y="54" width="56" height="24" rx="12" />
-  <text class="bold goodtext" x="452" y="70" text-anchor="middle">After</text>
-  <text class="mono bold" x="24" y="32">feature-envy</text>
-  <text class="muted" x="24" y="104">A function mostly uses another type or module</text>
-  <text class="bold" x="424" y="104">Move the behavior to the data owner</text>
-  <rect class="mod" x="24" y="114" width="352" height="64" rx="5" />
-  <rect class="mod" x="424" y="114" width="352" height="64" rx="5" />
-  <text class="code" x="36" y="133" xml:space="preserve">Pricing.total(order):</text>
-  <text class="code" x="36" y="151" xml:space="preserve">  order.items + order.tax</text>
-  <text class="code" x="36" y="169" xml:space="preserve">  + order.shipping - order.discount</text>
-  <text class="code" x="436" y="133" xml:space="preserve">Order.total():</text>
-  <text class="code" x="436" y="151" xml:space="preserve">  self.items + self.tax</text>
-  <text class="code" x="436" y="169" xml:space="preserve">  + self.shipping - self.discount</text>
+  <rect class="canvas" x="0.5" y="0.5" width="799" height="319" rx="8"/>
+  <rect class="panel" x="10" y="10" width="380" height="300" rx="6"/>
+  <rect class="panel" x="410" y="10" width="380" height="300" rx="6"/>
+  <rect class="badbox" x="22" y="20" width="64" height="22" rx="11"/>
+  <text class="bold small badtext" x="54" y="35" text-anchor="middle">Before</text>
+  <rect class="goodbox" x="422" y="20" width="56" height="22" rx="11"/>
+  <text class="bold small goodtext" x="450" y="35" text-anchor="middle">After</text>
+  <!-- Before -->
+  <rect class="box" x="25" y="60" width="170" height="235" rx="6"/>
+  <text class="mono muted" x="35" y="78">pricing</text>
+  <rect class="box" x="215" y="60" width="160" height="235" rx="6"/>
+  <text class="mono muted" x="225" y="78">Order</text>
+  <path class="bad" d="M170.0,157.3 L252.7,126.0" marker-end="url(#b)"/>
+  <path class="bad" d="M170.0,175.1 L242.0,169.3" marker-end="url(#b)"/>
+  <path class="bad" d="M170.0,193.0 L242.0,208.5" marker-end="url(#b)"/>
+  <path class="bad" d="M170.0,210.8 L263.8,259.0" marker-end="url(#b)"/>
+  <rect class="badbox" x="51.0" y="139.0" width="118.0" height="82" rx="5"/>
+  <text class="mono bold badtext" x="110.0" y="155.0" text-anchor="middle">total(order)</text>
+  <text class="mono code muted" x="110.0" y="170.0" text-anchor="middle">order.items</text>
+  <text class="mono code muted" x="110.0" y="185.0" text-anchor="middle">order.tax</text>
+  <text class="mono code muted" x="110.0" y="200.0" text-anchor="middle">order.shipping</text>
+  <text class="mono code muted" x="110.0" y="215.0" text-anchor="middle">order.discount</text>
+  <rect class="mod" x="245.0" y="97.0" width="100.0" height="26" rx="5"/>
+  <text class="mono" x="295.0" y="114" text-anchor="middle">items</text>
+  <rect class="mod" x="245.0" y="152.0" width="100.0" height="26" rx="5"/>
+  <text class="mono" x="295.0" y="169" text-anchor="middle">tax</text>
+  <rect class="mod" x="245.0" y="207.0" width="100.0" height="26" rx="5"/>
+  <text class="mono" x="295.0" y="224" text-anchor="middle">shipping</text>
+  <rect class="mod" x="245.0" y="262.0" width="100.0" height="26" rx="5"/>
+  <text class="mono" x="295.0" y="279" text-anchor="middle">discount</text>
+  <text class="small muted" x="375" y="35" text-anchor="end">total uses Order more than pricing</text>
+  <!-- After -->
+  <rect class="box" x="425" y="60" width="170" height="235" rx="6"/>
+  <text class="mono muted" x="435" y="78">pricing</text>
+  <rect class="box" x="615" y="60" width="160" height="235" rx="6"/>
+  <text class="mono muted" x="625" y="78">Order</text>
+  <path class="good" d="M566.5,161.7 L645.7,136.0" marker-end="url(#g)"/>
+  <path class="thin" d="M688.4,134.0 L662.1,190.0" marker-end="url(#t)"/>
+  <path class="thin" d="M701.6,134.0 L727.9,190.0" marker-end="url(#t)"/>
+  <path class="thin" d="M691.0,134.0 L659.3,245.0" marker-end="url(#t)"/>
+  <path class="thin" d="M699.0,134.0 L730.7,245.0" marker-end="url(#t)"/>
+  <rect class="mod" x="454.5" y="161.5" width="111.0" height="37" rx="5"/>
+  <text class="mono bold" x="510.0" y="177.5" text-anchor="middle">checkout()</text>
+  <text class="mono code muted" x="510.0" y="192.5" text-anchor="middle">order.total()</text>
+  <rect class="goodbox" x="645.0" y="107.0" width="100.0" height="26" rx="5"/>
+  <text class="mono goodtext" x="695.0" y="124" text-anchor="middle">total()</text>
+  <rect class="private" x="619.0" y="193.0" width="72.0" height="24" rx="5"/>
+  <text class="mono" x="655.0" y="209" text-anchor="middle">items</text>
+  <rect class="private" x="699.0" y="193.0" width="72.0" height="24" rx="5"/>
+  <text class="mono" x="735.0" y="209" text-anchor="middle">tax</text>
+  <rect class="private" x="619.0" y="248.0" width="72.0" height="24" rx="5"/>
+  <text class="mono" x="655.0" y="264" text-anchor="middle">shipping</text>
+  <rect class="private" x="699.0" y="248.0" width="72.0" height="24" rx="5"/>
+  <text class="mono" x="735.0" y="264" text-anchor="middle">discount</text>
+  <text class="small muted" x="775" y="35" text-anchor="end">total moved to the data it reads</text>
 </svg>

@@ -233,3 +233,223 @@ for t in entry:
     a.edge(app, t, 'good')
 a.note(375, 35, 'store shows 3 of its 15 functions', 'end')
 write('shallow-module', 'shallow-module: before, app calls 9 of the 15 functions of store; after, it calls new, load and summary, and the rest are hidden behind them', b, a)
+
+# Proposed lints. Same frame and palette; written under lint-overview/.
+def proposed(name, label, before, after):
+    write('lint-overview/' + name, label, before, after)
+
+# pass-through-chain: run -> dispatch -> parse, where dispatch only forwards -> run calls parse
+b = Panel(0)
+run = b.code(200, 90, 'run()', ['dispatch(args)'])
+dispatch = b.code(200, 175, 'dispatch()', ['parse(args)'], 'badbox')
+parse = b.code(200, 260, 'parse()', ['the real work'])
+b.edge(run, dispatch)
+b.edge(dispatch, parse, 'bad')
+b.note(375, 35, 'dispatch only forwards the call', 'end')
+a = Panel(400)
+run = a.code(200, 110, 'run()', ['parse(args)'], 'goodbox')
+parse = a.code(200, 235, 'parse()', ['the real work'])
+a.edge(run, parse, 'good')
+a.note(375, 35, 'run calls parse directly', 'end')
+proposed('pass-through-chain', 'pass-through-chain: before, run calls dispatch, which only forwards to parse; after, run calls parse directly', b, a)
+
+# thin-wrapper: every method of Cache forwards to Map -> app uses the Map itself
+METHODS = ['get', 'set', 'has', 'clear']
+def map_box(p):
+    p.box(225, 60, 150, 235, 'Map')
+    return [p.node(300, 115 + 50 * i, f'{m}()', w=80) for i, m in enumerate(METHODS)]
+b = Panel(0)
+b.box(25, 60, 170, 235, 'Cache')
+inner = map_box(b)
+for i, m in enumerate(METHODS):
+    b.edge(b.node(110, 115 + 50 * i, f'{m}()', 'badbox', w=80), inner[i], 'bad')
+b.note(375, 35, '4 of 4 methods only forward to Map', 'end')
+a = Panel(400)
+inner = map_box(a)
+app = a.code(110, 175, 'app', ['cache = new Map()', 'cache.get(key)'], 'goodbox')
+for t in inner[:2]:
+    a.edge(app, t, 'good')
+a.note(375, 35, 'app uses Map directly', 'end')
+proposed('thin-wrapper', 'thin-wrapper: before, get, set, has and clear of Cache only forward to the same methods of Map; after, app creates a Map and calls it directly', b, a)
+
+# tramp-data: trace_id rides through decode and route untouched -> handle gives it to send
+b = Panel(0)
+chain = [b.node(200, 90 + 62 * i, label, cls, w=200) for i, (label, cls) in enumerate([
+    ('handle(raw, trace_id)', 'mod'), ('decode(raw, trace_id)', 'badbox'),
+    ('route(msg, trace_id)', 'badbox'), ('send(msg, trace_id)', 'mod')])]
+for s_, t in zip(chain, chain[1:]):
+    b.edge(s_, t, 'bad')
+b.note(375, 35, 'decode and route only pass trace_id along', 'end')
+a = Panel(400)
+handle = a.code(120, 175, 'handle()', ['msg = decode(raw)', 'out = route(msg)', 'send(out, trace_id)'], 'goodbox')
+decode, route, send = (a.node(305, y, label, w=w) for y, label, w in [(110, 'decode(raw)', 110), (175, 'route(msg)', 110), (240, 'send(trace_id)', 130)])
+a.edge(handle, decode, 'thin')
+a.edge(handle, route, 'thin')
+a.edge(handle, send, 'good')
+a.note(375, 35, 'handle passes trace_id to send itself', 'end')
+proposed('tramp-data', 'tramp-data: before, trace_id passes untouched through decode and route on its way to send; after, handle passes trace_id to send directly', b, a)
+
+# boolean-trap: three positional booleans -> named flags in an options object
+b = Panel(0)
+call = b.code(200, 110, 'main()', ['render(data, true, false, true)'], 'badbox')
+render = b.node(200, 235, 'render(data, cache, trace, pretty)')
+b.edge(call, render, 'bad')
+b.note(375, 35, '3 positional booleans in one call', 'end')
+a = Panel(400)
+call = a.code(200, 115, 'main()', ['render(data, { cache: true,', 'trace: false, pretty: true })'], 'goodbox')
+render = a.node(200, 240, 'render(data, opts: RenderOptions)')
+a.edge(call, render, 'good')
+a.note(375, 35, 'each flag is named at the call', 'end')
+proposed('boolean-trap', 'boolean-trap: before, main calls render with three positional booleans; after, it passes an options object that names cache, trace and pretty', b, a)
+
+# junk-drawer: one utils module of unrelated helpers -> modules grouped by responsibility
+HELPERS = ['parse', 'open', 'draw', 'resize', 'retry', 'hash', 'sign', 'notify', 'clock']
+b = Panel(0)
+b.box(25, 60, 350, 235, 'utils', 'badbox')
+for i, f in enumerate(HELPERS):
+    b.node(95 + 105 * (i % 3), 125 + 60 * (i // 3), f'{f}()', w=90)
+b.note(375, 35, '9 helpers with nothing in common', 'end')
+a = Panel(400)
+GROUPS = [('io', ['parse', 'open']), ('render', ['draw', 'resize']),
+          ('crypto', ['hash', 'sign']), ('jobs', ['retry', 'notify', 'clock'])]
+for k, (mod, fs) in enumerate(GROUPS):
+    x0, y0 = 25 + 185 * (k % 2), 60 + 125 * (k // 2)
+    a.box(x0, y0, 165, 110, mod, 'goodbox')
+    for i, f in enumerate(fs):
+        a.node(x0 + 44 + 77 * (i % 2), y0 + 50 + 34 * (i // 2), f'{f}()', w=70, h=22)
+a.note(375, 35, 'each module has one job', 'end')
+proposed('junk-drawer', 'junk-drawer: before, utils holds nine unrelated helpers; after, they are grouped into io, render, crypto and jobs', b, a)
+
+# feature-envy: Pricing.total reads four fields of Order -> Order.total, called by checkout
+FIELDS = ['items', 'tax', 'shipping', 'discount']
+b = Panel(0)
+b.box(25, 60, 170, 235, 'pricing')
+b.box(215, 60, 160, 235, 'Order')
+total = b.code(110, 180, 'total(order)', [f'order.{f}' for f in FIELDS], 'badbox')
+for i, f in enumerate(FIELDS):
+    b.edge(total, b.node(295, 110 + 55 * i, f, w=100), 'bad')
+b.note(375, 35, 'total uses Order more than pricing', 'end')
+a = Panel(400)
+a.box(25, 60, 170, 235, 'pricing')
+a.box(215, 60, 160, 235, 'Order')
+checkout = a.code(110, 180, 'checkout()', ['order.total()'])
+total = a.node(295, 120, 'total()', 'goodbox', w=100)
+a.edge(checkout, total, 'good')
+for i, f in enumerate(FIELDS):
+    a.edge(total, a.node(255 + 80 * (i % 2), 205 + 55 * (i // 2), f, 'private', w=72, h=24), 'thin')
+a.note(375, 35, 'total moved to the data it reads', 'end')
+proposed('feature-envy', 'feature-envy: before, total in pricing reads the items, tax, shipping and discount of Order; after, total moves into Order and checkout calls it', b, a)
+
+# speculative-abstraction: report -> trait Storage <- DiskStorage, the only impl -> report uses DiskStorage
+b = Panel(0)
+report = b.code(110, 175, 'report()', ['storage.save(rows)'])
+storage = b.node(295, 110, 'trait Storage', 'badbox', w=130)
+disk = b.node(295, 240, 'DiskStorage', w=130)
+b.edge(report, storage)
+b.edge(disk, storage, 'thin')
+b.note(375, 35, 'Storage has 1 implementation', 'end')
+a = Panel(400)
+report = a.code(110, 175, 'report()', ['disk.save(rows)'])
+disk = a.node(295, 175, 'DiskStorage', 'goodbox', w=130)
+a.edge(report, disk, 'good')
+a.note(375, 35, 'report uses DiskStorage directly', 'end')
+proposed('speculative-abstraction', 'speculative-abstraction: before, report calls the Storage interface, whose only implementation is DiskStorage; after, report calls DiskStorage directly', b, a)
+
+# structural-clone: the same body in csv.py and tsv.py -> one normalize in rows.py
+BODY = ['strip, dedupe, sort']
+b = Panel(0)
+b.box(25, 60, 350, 110, 'csv.py')
+b.box(25, 185, 350, 110, 'tsv.py')
+b.code(200, 125, 'normalize_rows(rows)', BODY, 'badbox')
+b.code(200, 250, 'normalize_items(items)', BODY, 'badbox')
+b.note(375, 35, '2 functions with the same body', 'end')
+a = Panel(400)
+a.box(25, 60, 165, 100, 'csv.py')
+a.box(210, 60, 165, 100, 'tsv.py')
+a.box(25, 185, 350, 110, 'rows.py')
+norm = a.code(200, 250, 'normalize(rows)', BODY, 'goodbox')
+for x, f in [(107, 'load_csv()'), (292, 'load_tsv()')]:
+    a.edge(a.node(x, 120, f, w=110), norm, 'good')
+a.note(375, 35, 'one function, used by both files', 'end')
+proposed('structural-clone', 'structural-clone: before, normalize_rows in csv.py and normalize_items in tsv.py have the same body; after, both files call normalize in rows.py', b, a)
+
+# swallowed-error: load logs the error and carries on -> the error reaches main
+b = Panel(0)
+main = b.node(130, 85, 'main()', w=90)
+load = b.code(130, 185, 'load()', ['try: read(path)', 'except Exception:', 'log.exception(..)'], 'badbox')
+read, log = b.node(310, 140, 'read()', w=90), b.node(310, 240, 'log', w=90)
+b.edge(main, load)
+b.edge(load, read, 'thin')
+b.edge(load, log, 'bad')
+b.note(375, 35, 'the error stops at a log line', 'end')
+a = Panel(400)
+main = a.node(130, 85, 'main()', w=90)
+load = a.code(130, 185, 'load()', ['return read(path)'], 'goodbox')
+read = a.node(310, 185, 'read()', w=90)
+a.edge(main, load)
+a.edge(load, read, 'thin')
+a.edge(load, main, 'good', via=(40, 135))
+a.note(40, 135, 'error', 'end')
+a.note(375, 35, 'the error reaches main', 'end')
+proposed('swallowed-error', 'swallowed-error: before, load catches every error from read and only logs it; after, load returns what read returns and the error reaches main', b, a)
+
+# silent-fallback: rows returns [] on OSError -> it raises ReadError from the cause
+b = Panel(0)
+report = b.node(140, 80, 'report()', w=100)
+rows = b.code(140, 180, 'rows()', ['try: return read_rows(path)', 'except OSError:', 'return []'], 'badbox')
+empty = b.node(140, 275, '[]', 'badbox', w=60)
+b.edge(report, rows)
+b.edge(rows, b.node(320, 180, 'read_rows()', w=100), 'thin')
+b.edge(rows, empty, 'bad')
+b.note(375, 35, 'an empty list hides the failure', 'end')
+a = Panel(400)
+report = a.node(140, 80, 'report()', w=100)
+rows = a.code(140, 180, 'rows()', ['try: return read_rows(path)', 'except OSError as cause:', 'raise ReadError(path) from cause'], 'goodbox')
+error = a.node(140, 275, 'ReadError', 'goodbox', w=100)
+a.edge(report, rows)
+a.edge(rows, a.node(330, 180, 'read_rows()', w=96), 'thin')
+a.edge(rows, error, 'good')
+a.note(375, 35, 'ReadError keeps the cause', 'end')
+proposed('silent-fallback', 'silent-fallback: before, rows returns an empty list when reading fails; after, it raises ReadError from the original OSError', b, a)
+
+# parrot-comment: the comment repeats the line -> it states the constraint
+b = Panel(0)
+b.code(200, 175, 'enqueue(event)', ['# Append event to queue.', 'queue.append(event)'], 'badbox')
+b.note(375, 35, 'the comment says what the line says', 'end')
+a = Panel(400)
+a.code(200, 175, 'enqueue(event)', ['# Replay must preserve arrival order.', 'queue.append(event)'], 'goodbox')
+a.note(375, 35, 'the comment says why', 'end')
+proposed('parrot-comment', 'parrot-comment: before, the comment above queue.append restates it; after, the comment says replay must preserve arrival order', b, a)
+
+# hollow-test: test_port asserts True -> it asserts what parse_port returns
+def ports(p):
+    p.box(22, 60, 196, 235, 'tests')
+    p.box(238, 60, 137, 235, 'ports')
+    return p.node(306, 175, 'parse_port()', w=112)
+b = Panel(0)
+ports(b)
+b.code(120, 175, 'test_port()', ['assert True'], 'badbox')
+b.note(375, 35, 'test_port never calls parse_port', 'end')
+a = Panel(400)
+parse_port = ports(a)
+test = a.code(120, 175, 'test_port()', ['port = parse_port("443")', 'assert port == 443'], 'goodbox')
+a.edge(test, parse_port, 'good')
+a.note(375, 35, 'test_port checks parse_port', 'end')
+proposed('hollow-test', 'hollow-test: before, test_port asserts True and never calls parse_port; after, it asserts that parse_port returns 443', b, a)
+
+# verification: one figure, no before/after
+v = Panel(0)
+corpus = v.code(140, 110, 'test corpus', ['Rust · Go · Python · TS/JS', 'expect: and clean: markers'])
+cli = v.code(140, 245, 'deslop-please', ['--json'])
+verifier = v.code(430, 175, 'marker verifier', ['matches markers', 'to diagnostics'], 'goodbox')
+out = v.code(670, 175, 'report', ['misses', 'false positives', 'unmarked findings'])
+v.edge(corpus, cli, 'thin')
+v.edge(corpus, verifier)
+v.edge(cli, verifier)
+v.edge(verifier, out)
+v.note(785, 35, 'the corpus checks each lint in all four frontends', 'end')
+label = 'verification: the marker verifier compares the expect and clean markers of the test corpus with the JSON diagnostics of deslop-please and reports misses, false positives and unmarked findings'
+open('lint-overview/verification.svg', 'w').write(
+    f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 {HEIGHT}" width="800" height="{HEIGHT}" role="img" aria-label="{label}">\n'
+    + STYLE + f'  <rect class="canvas" x="0.5" y="0.5" width="799" height="{HEIGHT-1}" rx="8"/>\n'
+    + f'  <rect class="panel" x="10" y="10" width="780" height="{HEIGHT-20}" rx="6"/>\n' + v.svg() + '</svg>\n')
