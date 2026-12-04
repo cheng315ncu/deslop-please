@@ -8,6 +8,7 @@ pub mod python;
 pub mod rust;
 mod silent_fallback;
 mod structural_clone;
+mod swallowed_error;
 pub mod typescript;
 
 use std::collections::{HashMap, HashSet};

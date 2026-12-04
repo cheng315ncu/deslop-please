@@ -18,6 +18,7 @@ mod shallow;
 mod silent_fallback;
 mod speculative_abstraction;
 mod structural_clone;
+mod swallowed_error;
 mod tangles;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -52,6 +53,8 @@ pub enum Lint {
     SpeculativeAbstraction,
 
     StructuralClone,
+
+    SwallowedError,
 }
 
 impl Lint {
@@ -74,6 +77,8 @@ impl Lint {
             Lint::SpeculativeAbstraction => "speculative-abstraction",
 
             Lint::StructuralClone => "structural-clone",
+
+            Lint::SwallowedError => "swallowed-error",
         }
     }
 
@@ -96,6 +101,8 @@ impl Lint {
             "speculative-abstraction" => Some(Lint::SpeculativeAbstraction),
 
             "structural-clone" => Some(Lint::StructuralClone),
+
+            "swallowed-error" => Some(Lint::SwallowedError),
             _ => None,
         }
     }
@@ -189,6 +196,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(silent_fallback::check(model, scope));
     diagnostics.extend(speculative_abstraction::check(model, scope));
     diagnostics.extend(structural_clone::check(model, scope));
+    diagnostics.extend(swallowed_error::check(model, scope));
     diagnostics.sort_by(|a, b| (a.lint, &a.key, &a.location).cmp(&(b.lint, &b.key, &b.location)));
     diagnostics
 }

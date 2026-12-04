@@ -163,6 +163,14 @@ impl Resolver {
             );
         }
         let contract_implementations = resolver.contract_implementations(&summaries);
+        let mut swallowed_error_sites = Vec::new();
+        for (index, summary) in summaries.iter().enumerate() {
+            let file = &resolver.files[index];
+            swallowed_error_sites.extend(summary.swallowed_error_sites.iter().map(|(scope, site)| {
+                let owner = file.scopes.get(scope).copied().unwrap_or(file.entry.module);
+                (FileId::new(index), owner, site.clone())
+            }));
+        }
         let mut silent_fallback_sites = Vec::new();
         for (index, summary) in summaries.into_iter().enumerate() {
             let file = &resolver.files[index];
@@ -181,6 +189,7 @@ impl Resolver {
             contract_implementations,
             hollow_test_sites,
             silent_fallback_sites,
+            swallowed_error_sites,
             tree: resolver.tree,
             files: resolver
                 .files

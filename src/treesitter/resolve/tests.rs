@@ -79,6 +79,7 @@ fn summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         refs: Vec::new(),
         hollow_tests: Default::default(),
         silent_fallback_sites: Vec::new(),
+        swallowed_error_sites: Vec::new(),
     }
 }
 

@@ -56,6 +56,7 @@ pub struct FileSummary {
     pub structural_bodies: Vec<(ModuleScope, crate::model::StructuralBody)>,
     pub refs: Vec<RawRef>,
     pub hollow_tests: HollowTests,
+    pub swallowed_error_sites: Vec<(ModuleScope, crate::model::CodeSite)>,
     pub silent_fallback_sites: Vec<(ModuleScope, crate::model::CodeSite)>,
 }
 

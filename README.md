@@ -132,6 +132,10 @@ flow, and external references tend to drift as their copies change. A pair
 of 25-line ledger calculations with renamed locals and different limits can
 usually share one calculation that takes the limit as an input.
 
+### swallowed-error
+
+A fallible operation loses its error when it is assigned to a discard pattern, or when its handler only logs or exits. For example, `let _ = text.parse::<u32>();` discards the parse error. Return the error with `?` or handle it where you have enough context to recover.
+
 ## License
 
 MIT

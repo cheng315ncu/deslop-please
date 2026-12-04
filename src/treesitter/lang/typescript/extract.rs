@@ -69,6 +69,7 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         refs: Vec::new(),
         hollow_tests: Default::default(),
         silent_fallback_sites: Vec::new(),
+        swallowed_error_sites: Vec::new(),
     }
 }
 
@@ -168,6 +169,15 @@ pub(super) fn summarize(file: &DiscoveredFile, source: &str) -> FileSummary {
         0,
     );
     ex.summary.silent_fallback_sites = crate::treesitter::lang::silent_fallback::scan(
+        tree.root_node(),
+        source,
+        ex.summary.language,
+        ex.summary.is_test,
+        &ex.index,
+        0,
+        0,
+    );
+    ex.summary.swallowed_error_sites = crate::treesitter::lang::swallowed_error::scan(
         tree.root_node(),
         source,
         ex.summary.language,

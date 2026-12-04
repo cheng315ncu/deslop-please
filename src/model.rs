@@ -266,6 +266,8 @@ pub struct Model {
     pub contract_implementations: HashMap<ItemId, usize>,
     pub hollow_test_sites: Vec<(FileId, NodeId, CodeSite)>,
     pub silent_fallback_sites: Vec<(FileId, NodeId, CodeSite)>,
+
+    pub swallowed_error_sites: Vec<(FileId, NodeId, CodeSite)>,
 }
 
 #[derive(Debug, Clone)]
