@@ -7,6 +7,7 @@
 mod boolean_trap;
 mod clocks;
 mod cycles;
+mod feature_envy;
 mod layout;
 mod leaks;
 mod pass_through_chain;
@@ -37,6 +38,7 @@ pub enum Lint {
     TimeInTest,
     PassThroughChain,
     BooleanTrap,
+    FeatureEnvy,
 }
 
 impl Lint {
@@ -51,6 +53,7 @@ impl Lint {
             Lint::TimeInTest => "time-in-test",
             Lint::PassThroughChain => "pass-through-chain",
             Lint::BooleanTrap => "boolean-trap",
+            Lint::FeatureEnvy => "feature-envy",
         }
     }
 
@@ -65,6 +68,7 @@ impl Lint {
             "time-in-test" => Some(Lint::TimeInTest),
             "pass-through-chain" => Some(Lint::PassThroughChain),
             "boolean-trap" => Some(Lint::BooleanTrap),
+            "feature-envy" => Some(Lint::FeatureEnvy),
             _ => None,
         }
     }
@@ -150,6 +154,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(clocks::check(model, scope));
     diagnostics.extend(pass_through_chain::check(model, scope));
     diagnostics.extend(boolean_trap::check(model, scope));
+    diagnostics.extend(feature_envy::check(model, scope));
     diagnostics.sort_by(|a, b| (a.lint, &a.key, &a.location).cmp(&(b.lint, &b.key, &b.location)));
     diagnostics
 }

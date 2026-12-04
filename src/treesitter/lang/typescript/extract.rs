@@ -297,10 +297,10 @@ impl<'a, 't> Extractor<'a, 't> {
                     self.container(node, true, true)
                 }
                 "enum_declaration" => self.container(node, true, false),
-                "interface_declaration"
-                | "type_alias_declaration"
-                | "internal_module"
-                | "module" => self.container(node, false, false),
+                "interface_declaration" | "type_alias_declaration" => {
+                    self.container(node, true, false)
+                }
+                "internal_module" | "module" => self.container(node, false, false),
                 "function_declaration" | "generator_function_declaration" => {
                     self.function(node, false)
                 }

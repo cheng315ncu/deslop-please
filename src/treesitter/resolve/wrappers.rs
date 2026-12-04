@@ -55,6 +55,7 @@ impl Resolver {
                 };
                 if self.items[target.index()].kind == ItemKind::Function {
                     self.items[item.index()].works = false;
+                    self.items[item.index()].envy_works = false;
                 }
                 if target == item || self.items[target.index()].kind != ItemKind::Function {
                     continue;

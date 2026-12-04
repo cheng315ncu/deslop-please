@@ -198,7 +198,7 @@ impl Extractor<'_> {
                     ReceiverExpr::Path(path.clone()),
                     member,
                     false,
-                    AccessMode::CopyOrRead,
+                    AccessMode::Initialize,
                 );
             }
         }
@@ -355,7 +355,7 @@ impl Extractor<'_> {
             });
         op.is_write |= assigned;
         match mode {
-            AccessMode::CopyOrRead => {}
+            AccessMode::CopyOrRead | AccessMode::Initialize => {}
             AccessMode::SharedBorrow => op.is_shared_borrow = true,
             AccessMode::MethodCall | AccessMode::Work => op.is_lent_or_written = true,
         }

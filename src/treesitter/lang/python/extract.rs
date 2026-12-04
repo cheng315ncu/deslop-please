@@ -737,11 +737,12 @@ impl<'a, 't> Extractor<'a, 't> {
         if function.kind() != "identifier" {
             return;
         }
-        self.push_ref(
-            function,
-            RawRefKind::Path(vec![self.text(function).to_owned()]),
-            AccessMode::CopyOrRead,
-        );
+        // A class method's `cls(...)` initializes a value of its own class.
+        let path = match self.text(function) {
+            "cls" => vec!["Self".to_owned(), "__init__".to_owned()],
+            name => vec![name.to_owned()],
+        };
+        self.push_ref(function, RawRefKind::Path(path), AccessMode::CopyOrRead);
     }
 
     fn value_ref(&mut self, node: Node<'t>) {

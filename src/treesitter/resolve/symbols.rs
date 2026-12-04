@@ -108,6 +108,10 @@ impl Resolver {
                             .as_ref()
                             .is_none_or(|call| !call.self_fields.is_empty())
                     }),
+                    envy_works: decl
+                        .body_summary
+                        .as_ref()
+                        .is_some_and(|body| body.computes && body.forwarding_candidate.is_none()),
                     line: decl.line,
                     test: decl.is_test,
                     name: decl.name.clone(),
@@ -814,6 +818,7 @@ impl Resolver {
             let item = ItemId::new(self.items.len());
             self.items.push(Item {
                 works: false,
+                envy_works: false,
                 line: None,
                 test: node.test,
                 name: node.name.clone(),

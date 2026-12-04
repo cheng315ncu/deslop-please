@@ -1512,3 +1512,148 @@ fn python_keyword_and_star_argument_forwarders_form_a_chain() {
         ),
     ]);
 }
+
+#[test]
+fn feature_envy_reports_a_stable_scoped_diagnostic() {
+    let fixture = "feature_envy";
+    let base = workspace(fixture, None, "feature-envy-base");
+    let key = "feature_envy::measure";
+    let reported = run_without_path(&base, &[fixture, "--json"]);
+    assert_eq!(reported.code, Some(1), "{}", reported.stderr);
+    let json: serde_json::Value = serde_json::from_str(&reported.stdout).unwrap();
+    assert_eq!(json["count"], 1);
+    let finding = &json["diagnostics"][0];
+    assert_eq!(finding["lint"], "feature-envy");
+    assert_eq!(finding["key"], key);
+    assert_eq!(finding["file"], "src/lib.rs");
+    assert_eq!(finding["line"], 7);
+
+    let text = run(&base, &[]);
+    assert_eq!(text.code, Some(1));
+    assert!(text.stdout.contains("feature-envy"));
+
+    let sarif = run(&base, &["--sarif"]);
+    let json: serde_json::Value = serde_json::from_str(&sarif.stdout).unwrap();
+    assert_eq!(json["runs"][0]["results"][0]["ruleId"], "feature-envy");
+
+    let unrelated = workspace(fixture, Some("unrelated"), "feature-envy-unrelated");
+    assert_eq!(keys(&unrelated), [format!("feature-envy {key}")]);
+
+    let fixed = workspace(fixture, Some("fix"), "feature-envy-fix");
+    assert!(keys(&fixed).is_empty());
+}
+
+fn feature_envy_findings(fixture: &str, variant: Option<&str>) -> Vec<serde_json::Value> {
+    let test = format!("{fixture}-{}", variant.unwrap_or("base"));
+    let directory = workspace(fixture, variant, &test);
+    let result = run_without_path(&directory, &["--json"]);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|finding| finding["lint"] == "feature-envy")
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn two_from_impls_of_one_type_get_distinct_stable_keys() {
+    let directory = workspace(
+        "feature_envy_owners",
+        Some("two_from_impls"),
+        "feature-envy-two-from-impls",
+    );
+    let first = run_without_path(&directory, &["--json"]);
+    for _ in 0..8 {
+        let again = run_without_path(&directory, &["--json"]);
+        assert_eq!(
+            again.stdout, first.stdout,
+            "the report changed between runs"
+        );
+    }
+    let report: serde_json::Value = serde_json::from_str(&first.stdout).unwrap();
+    let mut keys: Vec<&str> = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|finding| finding["lint"] == "feature-envy")
+        .map(|finding| finding["key"].as_str().unwrap())
+        .collect();
+    let reported = keys.len();
+    keys.sort_unstable();
+    keys.dedup();
+    assert_eq!(keys.len(), reported, "duplicate keys: {keys:?}");
+}
+
+#[test]
+fn functions_using_their_own_modules_items_are_not_envious() {
+    // An enum or struct of the function's own module, and a method calling
+    // its own module's helpers, are the function's own business.
+    let envious: Vec<_> = ["own_enum", "own_struct", "own_module_helpers"]
+        .into_iter()
+        .map(|variant| {
+            (
+                variant,
+                feature_envy_findings("feature_envy_owners", Some(variant)),
+            )
+        })
+        .filter(|(_, findings)| !findings.is_empty())
+        .collect();
+    assert!(envious.is_empty(), "{envious:#?}");
+}
+
+#[test]
+fn building_a_foreign_struct_literal_is_not_envy_in_rust_or_go() {
+    let rust = feature_envy_findings("feature_envy_owners", Some("struct_literal"));
+    let go = feature_envy_findings("feature_envy_go_literal", None);
+    assert_eq!(rust.len(), go.len(), "rust: {rust:#?}\ngo: {go:#?}");
+    assert!(rust.is_empty(), "{rust:#?}");
+}
+
+#[test]
+fn functions_that_operate_on_their_parameter_are_not_envious() {
+    // Conversions, visitors and matches over a foreign enum must name the
+    // parameter's members; they cannot live with the parameter's type.
+    let mut envious: Vec<_> = ["two_from_impls", "visitor", "foreign_match"]
+        .into_iter()
+        .map(|variant| {
+            (
+                variant,
+                feature_envy_findings("feature_envy_owners", Some(variant)),
+            )
+        })
+        .collect();
+    envious.push((
+        "from_dto",
+        feature_envy_findings("feature_envy_python", None),
+    ));
+    envious.retain(|(_, findings)| !findings.is_empty());
+    assert!(envious.is_empty(), "{envious:#?}");
+}
+
+#[test]
+fn typescript_functions_envying_an_interface_or_type_alias_are_reported() {
+    let findings = feature_envy_findings("feature_envy_typescript", None);
+    let keys: Vec<&str> = findings
+        .iter()
+        .map(|finding| finding["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(keys, ["web/src/app::area", "web/src/app::vol"]);
+}
+
+#[test]
+fn the_repository_passes_its_own_checks() {
+    let result = run_without_path(Path::new(env!("CARGO_MANIFEST_DIR")), &["--json"]);
+    assert_eq!(result.code, Some(0), "{}", result.stdout);
+}
+
+#[test]
+fn a_go_method_naming_its_receiver_type_can_still_envy_another_type() {
+    let findings = feature_envy_findings("feature_envy_go_literal", Some("receiver"));
+    let keys: Vec<&str> = findings
+        .iter()
+        .map(|finding| finding["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(keys, ["example.com/demo/app::Report::Sum"]);
+}

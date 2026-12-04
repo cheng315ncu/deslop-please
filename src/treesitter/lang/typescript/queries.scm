@@ -108,6 +108,9 @@
 (class_declaration body: (class_body (public_field_definition) @field))
 (abstract_class_declaration body: (class_body (public_field_definition) @field))
 (class body: (class_body (public_field_definition) @field))
+; Properties of an object's shape: `interface P { x: number }`, `type P = { x: number }`.
+(interface_declaration body: (_ (property_signature) @field))
+(type_alias_declaration value: (object_type (property_signature) @field))
 (class_declaration body: (class_body [(method_definition) (method_signature) (abstract_method_signature)] @method))
 (abstract_class_declaration body: (class_body [(method_definition) (method_signature) (abstract_method_signature)] @method))
 (class body: (class_body [(method_definition) (method_signature) (abstract_method_signature)] @method))

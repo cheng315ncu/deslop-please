@@ -101,6 +101,7 @@ impl Resolver {
                     item,
                     copies,
                     fresh,
+                    initializes: raw.access == AccessMode::Initialize,
                     test,
                 });
                 self.accesses.push(raw.access);
@@ -165,7 +166,7 @@ impl Resolver {
             return false;
         }
         match access {
-            AccessMode::CopyOrRead => true,
+            AccessMode::CopyOrRead | AccessMode::Initialize => true,
             AccessMode::Work => false,
             AccessMode::SharedBorrow => {
                 self.field_type_exprs.get(&field).is_some_and(is_plain_data)
@@ -178,7 +179,7 @@ impl Resolver {
     /// what an accessor hands out when the caller only reads the call's value.
     pub(super) fn fields_copy(&self, fields: &[ItemId], access: AccessMode) -> bool {
         match access {
-            AccessMode::CopyOrRead => true,
+            AccessMode::CopyOrRead | AccessMode::Initialize => true,
             AccessMode::Work => false,
             AccessMode::SharedBorrow => fields
                 .iter()

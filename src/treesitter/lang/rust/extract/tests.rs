@@ -751,7 +751,7 @@ fn build(head: usize) -> Queue { Queue { items: Vec::new(), head } }
         assert_eq!(refs.len(), 1, "{member}");
         assert_eq!(refs[0].0, &ReceiverExpr::Path(vec!["Queue".to_owned()]));
         assert!(!refs[0].1);
-        assert_eq!(refs[0].2, AccessMode::CopyOrRead);
+        assert_eq!(refs[0].2, AccessMode::Initialize);
     }
 }
 

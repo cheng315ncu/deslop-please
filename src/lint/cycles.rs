@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use super::{Diagnostic, Lint, Tie, circle_report, counted, in_scope, listed};
 use crate::graph::circles;
-use crate::model::{ItemKind, Model, NodeId, NodeKind, Tree};
+use crate::model::{ItemKind, Model, NodeId};
 
 pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     let tree = &model.tree;
@@ -21,7 +21,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
         if item.kind == ItemKind::Module || test {
             continue;
         }
-        if let Some((parent, user, used)) = siblings(tree, reference.from, item.owner) {
+        if let Some((parent, user, used)) = tree.siblings(reference.from, item.owner) {
             ties.entry(parent)
                 .or_default()
                 .entry((user, used))
@@ -47,20 +47,6 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
         }
     }
     diagnostics
-}
-
-/// The module that holds both `a` and `b`, and its children that hold each,
-/// unless one of the two holds the other or they are in different crates.
-fn siblings(tree: &Tree, a: NodeId, b: NodeId) -> Option<(NodeId, NodeId, NodeId)> {
-    let parent = tree.common_ancestor(a, b);
-    if parent == a || parent == b || tree.node(parent).kind == NodeKind::Workspace {
-        return None;
-    }
-    let child = |of: NodeId| {
-        tree.ancestors(of)
-            .find(|&node| tree.parent(node) == Some(parent))
-    };
-    Some((parent, child(a)?, child(b)?))
 }
 
 fn diagnostic(
