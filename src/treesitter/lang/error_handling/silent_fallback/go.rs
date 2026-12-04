@@ -1,7 +1,7 @@
 use super::super::error_go::{declared_results, error_guard};
 use tree_sitter::Node;
 
-use super::{Finding, children, literal, returned, text};
+use super::{Finding, literal, returned, text};
 
 /// Whether the function around `node` returns nothing but an error.
 fn only_returns_error(node: Node<'_>, source: &str) -> bool {
