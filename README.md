@@ -96,3 +96,7 @@ A test that sleeps or reads the clock is guessing at a timing the interface does
 ### feature-envy
 
 A function that adds together four distinct measurements from another module and uses none of its own module's items may belong with those measurements. The rule requires at least four distinct items from that target and two thirds of the function's distinct uses to point there. Repeated uses of one member count once.
+
+## License
+
+MIT
