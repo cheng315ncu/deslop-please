@@ -1,13 +1,9 @@
 //! Rust-specific syntax helpers the `.scm` query layer cannot express cleanly:
 //! syntactic `AccessMode`, receiver/callee chains, `TypeExpr` generics, and paths.
 
-use std::ops::Range;
-
 use tree_sitter::Node;
 
-use crate::treesitter::summary::{
-    AccessMode, CalleeExpr, InitExpr, ModuleScope, ReceiverExpr, TypeExpr,
-};
+use crate::treesitter::summary::{AccessMode, CalleeExpr, InitExpr, ReceiverExpr, TypeExpr};
 
 use super::Extractor;
 
@@ -423,18 +419,6 @@ impl Extractor<'_> {
     }
 }
 
-/// The innermost module scope of "placed" strictly containing "inner".
-pub(super) fn place(
-    placed: &[(Range<usize>, ModuleScope)],
-    inner: Range<usize>,
-) -> Option<ModuleScope> {
-    placed
-        .iter()
-        .rev()
-        .find(|(range, _)| range.start <= inner.start && range.end >= inner.end)
-        .map(|(_, scope)| *scope)
-}
-
 /// The outermost node of the place "node" names: q.items[0].name reaches its
 /// assignment through the index and the trailing field.
 pub(super) fn place_end(node: Node<'_>) -> Node<'_> {
@@ -542,13 +526,6 @@ pub(super) fn method_mode(method: &str, no_args: bool) -> AccessMode {
     } else {
         AccessMode::MethodCall
     }
-}
-
-/// Whether a declared type holds nothing: a marker field plays no part.
-pub(super) fn holds_nothing(ty: &TypeExpr) -> bool {
-    ty.path
-        .last()
-        .is_some_and(|name| name == "PhantomData" || name == "PhantomPinned")
 }
 
 pub(super) fn has_child(node: Node<'_>, kind: &str) -> bool {

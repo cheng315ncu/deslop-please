@@ -28,8 +28,6 @@ use crate::treesitter::summary::{
     LocalBinding, LocalDeclId, LocalModId, ModuleScope, ParamDecl, RawImport, TypeExpr,
 };
 
-use self::syntax::{holds_nothing, place};
-
 use super::cfg::{self, CfgContext};
 use super::discovery::is_test_module;
 
@@ -373,6 +371,7 @@ impl Extractor<'_> {
                 LocalModId(u32::try_from(self.summary.inline_modules.len()).expect("module ids"));
             self.summary.inline_modules.push(InlineModuleDecl {
                 local_id: local,
+                line: self.line(node),
                 parent,
                 name,
                 is_test,
@@ -760,6 +759,22 @@ impl Extractor<'_> {
             raw_specifier: None,
         });
     }
+}
+
+/// The innermost module scope of "placed" strictly containing "inner".
+fn place(placed: &[(Range<usize>, ModuleScope)], inner: Range<usize>) -> Option<ModuleScope> {
+    placed
+        .iter()
+        .rev()
+        .find(|(range, _)| range.start <= inner.start && range.end >= inner.end)
+        .map(|(_, scope)| *scope)
+}
+
+/// Whether a declared type holds nothing: a marker field plays no part.
+fn holds_nothing(ty: &TypeExpr) -> bool {
+    ty.path
+        .last()
+        .is_some_and(|name| name == "PhantomData" || name == "PhantomPinned")
 }
 
 #[cfg(test)]

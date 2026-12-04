@@ -206,7 +206,7 @@ fn sarif_output_reports_diagnostics() {
     assert_eq!(run_obj["tool"]["driver"]["name"], TOOL);
     assert_eq!(
         run_obj["tool"]["driver"]["rules"].as_array().unwrap().len(),
-        7
+        8
     );
     assert_eq!(run_obj["results"], serde_json::json!([]));
 
@@ -1152,4 +1152,81 @@ fn outside_a_workspace_or_with_a_missing_language_reports_error() {
         "{}",
         unknown.stderr
     );
+}
+
+#[test]
+fn disconnected_modules_keep_the_same_key_until_entities_connect() {
+    for (variant, expected) in [
+        (None, true),
+        (Some("unrelated"), true),
+        (Some("connected"), false),
+    ] {
+        let directory = workspace("junk_drawer", variant, "junk-drawer");
+        let result = run_without_path(&directory, &["--json", "junk_drawer_fixture::drawer"]);
+        assert_eq!(result.code, Some(i32::from(expected)), "{}", result.stderr);
+        let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+        let diagnostics = report["diagnostics"].as_array().unwrap();
+        assert_eq!(diagnostics.len(), usize::from(expected));
+        if expected {
+            assert_eq!(diagnostics[0]["lint"], "junk-drawer");
+            assert_eq!(diagnostics[0]["key"], "junk_drawer_fixture::drawer");
+            assert_eq!(diagnostics[0]["file"], "src/drawer.rs");
+            assert_eq!(diagnostics[0]["line"], 1);
+        }
+    }
+}
+
+/// The junk-drawer diagnostics of a `junk_drawer_groups` variant.
+fn junk_drawer_findings(variant: &str) -> Vec<serde_json::Value> {
+    let test = format!("junk-drawer-groups-{variant}");
+    let directory = workspace("junk_drawer_groups", Some(variant), &test);
+    let result = run_without_path(&directory, &["--json"]);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|finding| finding["lint"] == "junk-drawer")
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn a_trait_and_its_implementors_form_one_group() {
+    let findings = junk_drawer_findings("trait_impls");
+    assert!(findings.is_empty(), "{findings:#?}");
+}
+
+#[test]
+fn functions_sharing_a_type_from_another_module_form_one_group() {
+    let findings = junk_drawer_findings("foreign_type");
+    assert!(findings.is_empty(), "{findings:#?}");
+}
+
+#[test]
+fn private_items_used_by_child_modules_are_not_an_external_interface() {
+    let findings = junk_drawer_findings("child_consumers");
+    assert!(findings.is_empty(), "{findings:#?}");
+}
+
+#[test]
+fn an_inline_junk_drawer_is_reported_at_its_declaration() {
+    let findings = junk_drawer_findings("inline_module");
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    assert_eq!(findings[0]["key"], "junk_drawer_groups::util");
+    assert_eq!(findings[0]["file"], "src/lib.rs");
+    assert_eq!(findings[0]["line"], 5);
+}
+
+#[test]
+fn unrelated_helpers_sharing_an_error_type_are_still_a_junk_drawer() {
+    let findings = junk_drawer_findings("shared_error");
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    assert_eq!(findings[0]["key"], "junk_drawer_groups::util");
+}
+
+#[test]
+fn the_repository_passes_its_own_checks() {
+    let result = run_without_path(Path::new(env!("CARGO_MANIFEST_DIR")), &["--json"]);
+    assert_eq!(result.code, Some(0), "{}", result.stdout);
 }

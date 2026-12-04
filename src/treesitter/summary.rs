@@ -27,6 +27,8 @@ pub enum ModuleScope {
 #[derive(Debug, Clone)]
 pub struct InlineModuleDecl {
     pub local_id: LocalModId,
+    /// The line its declaration starts on.
+    pub line: u32,
     pub parent: ModuleScope,
     pub name: String,
     pub is_test: bool,

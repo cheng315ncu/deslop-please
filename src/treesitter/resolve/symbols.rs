@@ -108,6 +108,7 @@ impl Resolver {
                     takes_self: decl.takes_self,
                     holds_nothing: decl.holds_nothing,
                     may_escape: false,
+                    implements: None,
                 });
                 self.files[index].decls.insert(decl.local_id, item);
                 if decl.is_test {
@@ -430,6 +431,10 @@ impl Resolver {
                 if let Some(target) = resolved_target {
                     impl_self_types.insert(item, target);
                 }
+                self.items[item.index()].implements = decl
+                    .impl_trait
+                    .as_ref()
+                    .and_then(|ty| self.resolve_type_expr(module, ty));
                 let target = resolved_target.filter(|&target| {
                     // Only attach an `impl` block to a type defined in the same
                     // package, so cross-crate trait impls (`impl LocalTrait for
@@ -799,6 +804,7 @@ impl Resolver {
                 takes_self: false,
                 holds_nothing: false,
                 may_escape: false,
+                implements: None,
             });
             self.module_items.insert(id, item);
         }
@@ -854,6 +860,7 @@ fn register_inline_modules(
             if !existed && (decl.is_test || is_test_module(&decl.name) || summary.is_test) {
                 layout.tree.node_mut(node).test = true;
             }
+            layout.tree.node_mut(node).written_at = Some((summary.file_path.clone(), decl.line));
             scopes.insert(ModuleScope::Inline(decl.local_id), node);
         }
         if !progressed {
@@ -868,6 +875,7 @@ fn register_inline_modules(
         if !existed && (decl.is_test || is_test_module(&decl.name) || summary.is_test) {
             layout.tree.node_mut(node).test = true;
         }
+        layout.tree.node_mut(node).written_at = Some((summary.file_path.clone(), decl.line));
         scopes.insert(ModuleScope::Inline(decl.local_id), node);
     }
 }
