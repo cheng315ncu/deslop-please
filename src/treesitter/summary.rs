@@ -74,6 +74,7 @@ impl FileSummary {
             self_is_shared_ref: false,
             holds_nothing: false,
             is_test: self.is_test,
+            clock_paused: false,
             type_annotation: None,
             signature: None,
             making: None,
