@@ -19,6 +19,7 @@ use crate::model::NodeKind;
 use crate::treesitter::lang::{DiscoveredFile, Language, WorkspaceLayout};
 
 use super::cfg::{self, CfgContext};
+use crate::treesitter::lang::wildcard_match;
 
 /// Discover the Rust packages, modules, and files below `root`.
 pub(crate) fn discover(
@@ -370,40 +371,6 @@ fn matching_directories(base: &Path, pattern: &str) -> Vec<PathBuf> {
 
 fn has_wildcard(pattern: &str) -> bool {
     pattern.contains(['*', '?'])
-}
-
-/// `*` and `?` matching, where neither crosses a path separator.
-fn wildcard_match(pattern: &str, text: &str) -> bool {
-    let pattern: Vec<char> = pattern.chars().collect();
-    let text: Vec<char> = text.chars().collect();
-    let (mut at, mut in_text) = (0usize, 0usize);
-    let (mut star, mut mark) = (None, 0usize);
-    while in_text < text.len() {
-        match pattern.get(at) {
-            Some('*') => {
-                star = Some(at);
-                mark = in_text;
-                at += 1;
-            }
-            Some('?') => {
-                at += 1;
-                in_text += 1;
-            }
-            Some(ch) if *ch == text[in_text] => {
-                at += 1;
-                in_text += 1;
-            }
-            _ => match star {
-                Some(star) => {
-                    at = star + 1;
-                    mark += 1;
-                    in_text = mark;
-                }
-                None => return false,
-            },
-        }
-    }
-    pattern[at..].iter().all(|ch| *ch == '*')
 }
 
 fn matches_any(relative: &str, patterns: &[String]) -> bool {

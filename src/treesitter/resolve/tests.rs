@@ -75,6 +75,7 @@ fn summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         decls: Vec::new(),
         boolean_signatures: Vec::new(),
         parrot_comments: Vec::new(),
+        structural_bodies: Vec::new(),
         refs: Vec::new(),
         hollow_tests: Default::default(),
         silent_fallback_sites: Vec::new(),

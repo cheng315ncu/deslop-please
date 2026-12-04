@@ -20,7 +20,7 @@ use crate::model::ItemKind;
 use crate::treesitter::lang::{DiscoveredFile, Language, last_argument, written_zero};
 use crate::treesitter::query::{CompiledQuery, ScopeIndex, line_count, node_line};
 use crate::treesitter::summary::{
-    AccessMode, AccessorCandidate, AccessorFieldOp, CalleeExpr, FileSummary, ForwardingCandidate,
+    AccessMode, AccessorCandidate, CalleeExpr, FileSummary, ForwardingCandidate,
     FunctionBodySummary, FunctionSig, ImportKind, ItemDecl, LocalBinding, LocalDeclId, ModuleScope,
     ParamDecl, RawImport, RawRef, RawRefKind, ReceiverExpr,
 };
@@ -65,6 +65,7 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         decls: Vec::new(),
         boolean_signatures: Vec::new(),
         parrot_comments: Vec::new(),
+        structural_bodies: Vec::new(),
         refs: Vec::new(),
         hollow_tests: Default::default(),
         silent_fallback_sites: Vec::new(),
@@ -188,6 +189,11 @@ pub(super) fn summarize(file: &DiscoveredFile, source: &str) -> FileSummary {
             .collect();
     summary.parrot_comments =
         crate::treesitter::lang::parrot_comment::collect(tree.root_node(), source, file.language)
+            .into_iter()
+            .map(|(_, fact)| (ModuleScope::FileRoot, fact))
+            .collect();
+    summary.structural_bodies =
+        crate::treesitter::lang::structural_clone::collect(tree.root_node(), source, file.language)
             .into_iter()
             .map(|(_, fact)| (ModuleScope::FileRoot, fact))
             .collect();
@@ -976,31 +982,13 @@ impl<'a, 't> Extractor<'a, 't> {
     }
 
     fn accessor_candidate(facts: &BodyFacts) -> Option<AccessorCandidate> {
-        if !facts.field_ops.iter().any(|op| op.write || op.returned) {
-            return None;
-        }
-        let mut ops: Vec<AccessorFieldOp> = Vec::new();
-        for op in &facts.field_ops {
-            // TypeScript has no borrow syntax: only a write is lent or written.
-            let lent = op.write;
-            if let Some(existing) = ops.iter_mut().find(|e| e.field_name == op.field) {
-                existing.is_lent_or_written |= lent;
-                existing.is_write |= op.write;
-            } else {
-                ops.push(AccessorFieldOp {
-                    field_name: op.field.clone(),
-                    is_lent_or_written: lent,
-                    is_shared_borrow: false,
-                    is_write: op.write,
-                });
-            }
-        }
-        Some(AccessorCandidate {
-            ops,
-            takes_self_by_value: false,
-            returns_copies: false,
-            lends_to_write: false,
-        })
+        // TypeScript has no borrow syntax: only a write is lent or written.
+        let accesses: Vec<_> = facts
+            .field_ops
+            .iter()
+            .map(|op| (op.field.as_str(), op.write, op.returned))
+            .collect();
+        AccessorCandidate::from_overwrites(&accesses)
     }
 
     fn forwarding_candidate(&self, body: Node, params: &[String]) -> Option<ForwardingCandidate> {

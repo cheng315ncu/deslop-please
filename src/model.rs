@@ -291,6 +291,7 @@ pub struct File {
     pub lines: usize,
     pub boolean_signatures: Vec<(NodeId, BooleanSignature)>,
     pub parrot_comments: Vec<(NodeId, ParrotComment)>,
+    pub structural_bodies: Vec<(NodeId, StructuralBody)>,
 }
 
 /// Facts about a function's callable signature.
@@ -308,6 +309,15 @@ pub struct ParrotComment {
     pub owner: String,
     pub text: String,
     pub line: u32,
+}
+
+/// A long function body with local names and literal values normalized.
+#[derive(Debug, Clone)]
+pub struct StructuralBody {
+    pub name: String,
+    pub line: u32,
+    pub language: Language,
+    pub normalized: String,
 }
 
 #[derive(Debug)]
@@ -474,6 +484,7 @@ pub mod tests {
                     lines: 1,
                     boolean_signatures: Vec::new(),
                     parrot_comments: Vec::new(),
+                    structural_bodies: Vec::new(),
                 });
             }
             node
@@ -488,6 +499,7 @@ pub mod tests {
                 lines,
                 boolean_signatures: Vec::new(),
                 parrot_comments: Vec::new(),
+                structural_bodies: Vec::new(),
             });
         }
 

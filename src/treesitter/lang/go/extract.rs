@@ -66,6 +66,7 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         decls: Vec::new(),
         boolean_signatures: Vec::new(),
         parrot_comments: Vec::new(),
+        structural_bodies: Vec::new(),
         refs: Vec::new(),
         hollow_tests: Default::default(),
         silent_fallback_sites: Vec::new(),
@@ -174,6 +175,11 @@ pub(super) fn summarize(file: &DiscoveredFile, source: &str) -> FileSummary {
             .collect();
     summary.parrot_comments =
         crate::treesitter::lang::parrot_comment::collect(tree.root_node(), source, file.language)
+            .into_iter()
+            .map(|(_, fact)| (ModuleScope::FileRoot, fact))
+            .collect();
+    summary.structural_bodies =
+        crate::treesitter::lang::structural_clone::collect(tree.root_node(), source, file.language)
             .into_iter()
             .map(|(_, fact)| (ModuleScope::FileRoot, fact))
             .collect();

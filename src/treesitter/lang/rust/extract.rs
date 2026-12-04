@@ -73,6 +73,7 @@ pub(crate) fn extract(
         decls: Vec::new(),
         boolean_signatures: Vec::new(),
         parrot_comments: Vec::new(),
+        structural_bodies: Vec::new(),
         refs: Vec::new(),
         hollow_tests: Default::default(),
         silent_fallback_sites: Vec::new(),
@@ -104,6 +105,11 @@ pub(crate) fn extract(
             .collect();
     extractor.summary.parrot_comments =
         crate::treesitter::lang::parrot_comment::collect(tree.root_node(), source, file.language)
+            .into_iter()
+            .map(|(_, fact)| (ModuleScope::FileRoot, fact))
+            .collect();
+    extractor.summary.structural_bodies =
+        crate::treesitter::lang::structural_clone::collect(tree.root_node(), source, file.language)
             .into_iter()
             .filter(|(byte, _)| {
                 !extractor.scope.is_test_at(*byte) && !extractor.scope.is_skipped_at(*byte)

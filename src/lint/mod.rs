@@ -17,6 +17,7 @@ mod parrot_comment;
 mod shallow;
 mod silent_fallback;
 mod speculative_abstraction;
+mod structural_clone;
 mod tangles;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -49,6 +50,8 @@ pub enum Lint {
     ParrotComment,
     SilentFallback,
     SpeculativeAbstraction,
+
+    StructuralClone,
 }
 
 impl Lint {
@@ -69,6 +72,8 @@ impl Lint {
             Lint::ParrotComment => "parrot-comment",
             Lint::SilentFallback => "silent-fallback",
             Lint::SpeculativeAbstraction => "speculative-abstraction",
+
+            Lint::StructuralClone => "structural-clone",
         }
     }
 
@@ -89,6 +94,8 @@ impl Lint {
             "parrot-comment" => Some(Lint::ParrotComment),
             "silent-fallback" => Some(Lint::SilentFallback),
             "speculative-abstraction" => Some(Lint::SpeculativeAbstraction),
+
+            "structural-clone" => Some(Lint::StructuralClone),
             _ => None,
         }
     }
@@ -181,6 +188,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(parrot_comment::check(model, scope));
     diagnostics.extend(silent_fallback::check(model, scope));
     diagnostics.extend(speculative_abstraction::check(model, scope));
+    diagnostics.extend(structural_clone::check(model, scope));
     diagnostics.sort_by(|a, b| (a.lint, &a.key, &a.location).cmp(&(b.lint, &b.key, &b.location)));
     diagnostics
 }

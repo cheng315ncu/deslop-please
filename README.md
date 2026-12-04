@@ -125,6 +125,13 @@ comment to explain why the scheduler needs that retry.
 
 A broad error path substitutes a default and hides the failure. For example, `text.parse::<u32>().ok().unwrap_or(0)` makes invalid input indistinguishable from a valid zero. Return the parse error or handle the specific failure that makes a default appropriate.
 
+### structural-clone
+
+Long functions in different files that repeat the same operators, control
+flow, and external references tend to drift as their copies change. A pair
+of 25-line ledger calculations with renamed locals and different limits can
+usually share one calculation that takes the limit as an input.
+
 ## License
 
 MIT
