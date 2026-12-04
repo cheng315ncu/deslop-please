@@ -11,7 +11,7 @@ use crate::lint::{Diagnostic, Lint, Location, Picture};
 const SCHEMA: &str = "https://json.schemastore.org/sarif-2.1.0.json";
 const VERSION: &str = "2.1.0";
 
-const ALL_LINTS: [Lint; 17] = [
+const ALL_LINTS: [Lint; 18] = [
     Lint::ModuleCycle,
     Lint::Tangle,
     Lint::FieldLeak,
@@ -29,6 +29,7 @@ const ALL_LINTS: [Lint; 17] = [
     Lint::SpeculativeAbstraction,
     Lint::StructuralClone,
     Lint::SwallowedError,
+    Lint::ThinWrapper,
 ];
 
 pub fn render(diagnostics: &[Diagnostic]) -> String {
@@ -103,6 +104,7 @@ fn short_description(lint: Lint) -> &'static str {
         Lint::StructuralClone => "Long functions repeat the same normalized body",
 
         Lint::SwallowedError => "An error is discarded or its handler takes no corrective action",
+        Lint::ThinWrapper => "A type mostly exposes or forwards its fields",
     }
 }
 

@@ -22,7 +22,7 @@ use crate::treesitter::query::{CompiledQuery, ScopeIndex, line_count, node_line}
 use crate::treesitter::summary::{
     AccessMode, AccessorCandidate, CalleeExpr, FileSummary, ForwardingCandidate,
     FunctionBodySummary, FunctionSig, ImportKind, ItemDecl, LocalBinding, LocalDeclId, ModuleScope,
-    ParamDecl, RawImport, RawRef, RawRefKind, ReceiverExpr,
+    ParamDecl, RawImport, RawRef, RawRefKind, ReceiverExpr, TypeExpr,
 };
 
 const QUERIES: &str = include_str!("queries.scm");
@@ -290,6 +290,7 @@ impl<'a, 't> Extractor<'a, 't> {
             signature: None,
             making: None,
             body_summary: None,
+            bases: Vec::new(),
         });
         id
     }
@@ -373,6 +374,15 @@ impl<'a, 't> Extractor<'a, 't> {
         }
         for &node in bucket(m, "method") {
             self.method(node);
+        }
+        for &node in bucket(m, "method") {
+            if node
+                .child_by_field_name("name")
+                .is_some_and(|name| self.text(name) == "constructor")
+                && let Some(parent) = self.index.parent_decl_of(&node.byte_range())
+            {
+                self.constructor_fields(node, parent);
+            }
         }
         for &node in bucket(m, "default_function") {
             self.function(node, true);
@@ -464,6 +474,7 @@ impl<'a, 't> Extractor<'a, 't> {
             ItemKind::Type,
             None,
         );
+        let bases = self.bases(node);
         let decl = self.decl_mut(id);
         decl.is_exported = true;
         decl.is_default_export = true;
@@ -487,16 +498,30 @@ impl<'a, 't> Extractor<'a, 't> {
         }
     }
 
-    fn field(&mut self, node: Node) {
+    fn field(&mut self, node: Node<'t>) {
         let Some(parent) = self.index.parent_decl_of(&node.byte_range()) else {
             return;
         };
         let Some(name) = node.child_by_field_name("name") else {
             return;
         };
+        if let Some(value) = node.child_by_field_name("value")
+            && matches!(value.kind(), "arrow_function" | "function_expression")
+        {
+            self.function_field(node, name, value, parent);
+            return;
+        }
         let ty = node
             .child_by_field_name("type")
-            .and_then(|t| self.syntax.type_expression(t));
+            .and_then(|t| self.syntax.type_expression(t))
+            .or_else(|| {
+                let value = node.child_by_field_name("value")?;
+                if value.kind() != "new_expression" {
+                    return None;
+                }
+                self.syntax
+                    .type_expression(value.child_by_field_name("constructor")?)
+            });
         let id = self.push_decl(
             Some(node_line(node)),
             self.syntax.property_name(name),
@@ -505,6 +530,80 @@ impl<'a, 't> Extractor<'a, 't> {
         );
         self.decl_mut(id).type_annotation = ty;
         self.index.add_holder(node.byte_range(), id);
+    }
+
+    /// A field holding a function, as `get = () => this.items`: a method.
+    fn function_field(&mut self, node: Node<'t>, name: Node, value: Node<'t>, parent: LocalDeclId) {
+        let is_static = has_token(node, "static");
+        let visible = name.kind() != "private_property_identifier"
+            && !named_children(node).into_iter().any(|child| {
+                child.kind() == "accessibility_modifier" && self.text(child) != "public"
+            });
+        let signature = self.signature_of(value);
+        let id = self.push_decl(
+            Some(node_line(node)),
+            self.syntax.property_name(name),
+            ItemKind::Function,
+            Some(parent),
+        );
+        let decl = self.decl_mut(id);
+        decl.is_exported = visible;
+        decl.takes_self = !is_static;
+        decl.signature = Some(signature);
+        self.methods.insert(
+            id,
+            MethodFlags {
+                is_static,
+                getter: false,
+                setter: false,
+            },
+        );
+        self.index.add_holder(node.byte_range(), id);
+        if let Some(body) = value.child_by_field_name("body") {
+            self.add_body(id, body);
+        }
+    }
+
+    /// Fields a constructor creates by assigning `this.name`, as JavaScript
+    /// declares them, unless the class declares them already.
+    fn constructor_fields(&mut self, node: Node, parent: LocalDeclId) {
+        let Some(body) = node.child_by_field_name("body") else {
+            return;
+        };
+        let mut todo = vec![body];
+        while let Some(current) = todo.pop() {
+            if matches!(
+                current.kind(),
+                "function_expression" | "function_declaration" | "class" | "class_declaration"
+            ) {
+                continue;
+            }
+            if current.kind() == "assignment_expression"
+                && let Some(left) = current.child_by_field_name("left")
+                && left.kind() == "member_expression"
+                && left
+                    .child_by_field_name("object")
+                    .is_some_and(|object| object.kind() == "this")
+                && let Some(property) = left.child_by_field_name("property")
+                && property.kind() == "property_identifier"
+            {
+                let name = self.text(property).to_owned();
+                let declared = self.summary.decls.iter().any(|decl| {
+                    decl.parent_decl == Some(parent)
+                        && decl.name == name
+                        && matches!(decl.kind, ItemKind::Field | ItemKind::Function)
+                });
+                if !declared {
+                    self.push_decl(
+                        Some(node_line(current)),
+                        name,
+                        ItemKind::Field,
+                        Some(parent),
+                    );
+                }
+            }
+            todo.extend(named_children(current));
+        }
     }
 
     fn param_property(&mut self, node: Node) {
@@ -557,9 +656,15 @@ impl<'a, 't> Extractor<'a, 't> {
             }
             _ => self.signature_of(node),
         };
+        let name_text = self.syntax.property_name(name);
+        let visible = name_text != "constructor"
+            && name.kind() != "private_property_identifier"
+            && !named_children(node).into_iter().any(|child| {
+                child.kind() == "accessibility_modifier" && self.text(child) != "public"
+            });
         let id = self.push_decl(
             Some(node_line(node)),
-            self.syntax.property_name(name),
+            name_text,
             ItemKind::Function,
             Some(parent),
         );

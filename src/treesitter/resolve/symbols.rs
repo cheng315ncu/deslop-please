@@ -125,6 +125,7 @@ impl Resolver {
                         .is_some_and(|body| body.computes && body.forwarding_candidate.is_none()),
                     line: decl.line,
                     test: decl.is_test,
+                    exported: decl.is_exported,
                     name: decl.name.clone(),
                     owner,
                     module: None,
@@ -136,6 +137,9 @@ impl Resolver {
                     holds_nothing: decl.holds_nothing,
                     may_escape: false,
                     implements: None,
+                    overrides: false,
+                    constructs: false,
+                    forwards_out: false,
                 });
                 self.files[index].decls.insert(decl.local_id, item);
                 if decl.is_test {
@@ -703,6 +707,8 @@ impl Resolver {
                             self.resolve_type_expr_with_self(module, ty, self_type)
                         {
                             self.return_types.insert(item, target);
+                            self.items[item.index()].constructs =
+                                !decl.takes_self && Some(target) == self_type;
                         } else if ty.path.is_empty() && !ty.args.is_empty() {
                             let elems: Vec<Option<ItemId>> = ty
                                 .args
@@ -716,6 +722,56 @@ impl Resolver {
                     }
                     _ => {}
                 }
+            }
+        }
+        self.mark_overrides(summaries);
+    }
+
+    /// Mark each method whose name a class or interface its type extends or
+    /// implements, directly or further up, also declares.
+    fn mark_overrides(&mut self, summaries: &[FileSummary]) {
+        let mut bases: HashMap<ItemId, Vec<ItemId>> = HashMap::new();
+        for (index, summary) in summaries.iter().enumerate() {
+            for decl in &summary.decls {
+                if decl.kind != ItemKind::Type || decl.bases.is_empty() {
+                    continue;
+                }
+                let Some(item) = self.item_of(index, decl.local_id) else {
+                    continue;
+                };
+                let module = self.scope_of(index, &decl.scope);
+                let resolved = decl
+                    .bases
+                    .iter()
+                    .filter_map(|base| self.resolve_type_expr(module, base))
+                    .filter(|&base| base != item)
+                    .collect();
+                bases.insert(item, resolved);
+            }
+        }
+        for (&ty, direct) in &bases {
+            let mut todo = direct.clone();
+            let mut seen = HashSet::new();
+            let mut declared = HashSet::new();
+            while let Some(base) = todo.pop() {
+                if base == ty || !seen.insert(base) {
+                    continue;
+                }
+                if let Some(methods) = self.type_methods.get(&base) {
+                    declared.extend(methods.keys().cloned());
+                }
+                todo.extend(bases.get(&base).into_iter().flatten().copied());
+            }
+            let Some(methods) = self.type_methods.get(&ty) else {
+                continue;
+            };
+            let overriding: Vec<ItemId> = methods
+                .iter()
+                .filter(|(name, _)| declared.contains(*name))
+                .map(|(_, &method)| method)
+                .collect();
+            for method in overriding {
+                self.items[method.index()].overrides = true;
             }
         }
     }
@@ -950,6 +1006,7 @@ impl Resolver {
                 envy_works: false,
                 line: None,
                 test: node.test,
+                exported: false,
                 name: node.name.clone(),
                 owner: node.parent.unwrap_or(root),
                 module: Some(id),
@@ -961,6 +1018,9 @@ impl Resolver {
                 holds_nothing: false,
                 may_escape: false,
                 implements: None,
+                overrides: false,
+                constructs: false,
+                forwards_out: false,
             });
             self.module_items.insert(id, item);
         }

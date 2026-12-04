@@ -285,6 +285,12 @@ impl<'a> Syntax<'a> {
             match parent.kind() {
                 "parenthesized_expression" | "sequence_expression" => current = parent,
                 "return_statement" => return true,
+                // The expression body of an arrow function is what it returns.
+                "arrow_function" => {
+                    return parent
+                        .child_by_field_name("body")
+                        .is_some_and(|body| body.id() == current.id());
+                }
                 _ => return false,
             }
         }

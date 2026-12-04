@@ -256,6 +256,8 @@ pub struct ItemDecl {
     pub making: Option<Making>,
     /// Body analysis summary for `Function`.
     pub body_summary: Option<FunctionBodySummary>,
+    /// For a class: the classes it extends and the interfaces it implements.
+    pub bases: Vec<TypeExpr>,
 }
 
 /// The return paths of a Go function that might construct a package type.

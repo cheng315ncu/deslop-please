@@ -333,6 +333,7 @@ impl<'a, 't> Extractor<'a, 't> {
             signature: None,
             making: None,
             body_summary: None,
+            bases: Vec::new(),
         });
         id
     }
@@ -526,9 +527,10 @@ impl<'a, 't> Extractor<'a, 't> {
                 .params
                 .first()
                 .is_some_and(|param| param.name == "self");
+        let visible = parent.is_none() || !name.starts_with('_');
         let id = self.push_decl(Some(node_line(node)), name, ItemKind::Function, parent);
         let decl = self.decl_mut(id);
-        decl.is_exported = parent.is_none();
+        decl.is_exported = visible;
         decl.takes_self = takes_self;
         decl.abstract_method = abstract_method;
         decl.signature = Some(signature);

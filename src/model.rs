@@ -328,6 +328,7 @@ pub struct Item {
     pub envy_works: bool,
     pub line: Option<u32>,
     pub test: bool,
+    pub exported: bool,
     /// How its module writes it: `Ready`, `Ready::new`, `<u64 as Display>::fmt`.
     pub name: String,
     /// The module it is written in.
@@ -356,6 +357,14 @@ pub struct Item {
     pub may_escape: bool,
     /// For a trait's `impl` block: the trait, when the crate defines it.
     pub implements: Option<ItemId>,
+    /// A method whose name a class its type extends, or an interface it
+    /// implements, also declares: its shape is the contract's, not its own.
+    pub overrides: bool,
+    /// A function without `self` that returns its own type, as a factory does.
+    pub constructs: bool,
+    /// A method that only passes its parameters on to a method of one of its
+    /// type's fields, where the workspace does not define the field's type.
+    pub forwards_out: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -516,6 +525,7 @@ pub mod tests {
                 envy_works: false,
                 line: None,
                 test: false,
+                exported: false,
                 name: name.into(),
                 owner,
                 module: None,
@@ -527,6 +537,9 @@ pub mod tests {
                 holds_nothing: false,
                 may_escape: false,
                 implements: None,
+                overrides: false,
+                constructs: false,
+                forwards_out: false,
             });
             ItemId::new(self.model.items.len() - 1)
         }

@@ -697,6 +697,7 @@ impl Extractor<'_> {
             signature: None,
             making: None,
             body_summary: None,
+            bases: Vec::new(),
         }
     }
 

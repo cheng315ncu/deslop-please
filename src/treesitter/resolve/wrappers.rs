@@ -51,6 +51,8 @@ impl Resolver {
                 let Some(target) =
                     self.forward_target(module, index, decl, item, &candidate.callee)
                 else {
+                    self.items[item.index()].forwards_out =
+                        self.forwards_to_outside_field(item, candidate);
                     continue;
                 };
                 if self.items[target.index()].kind == ItemKind::Function {
@@ -114,6 +116,21 @@ impl Resolver {
             }
         }
         Some(out)
+    }
+
+    /// Whether `candidate` calls a method of a field of `item`'s type whose
+    /// declared type the workspace does not define, such as a `HashMap`.
+    fn forwards_to_outside_field(
+        &self,
+        item: ItemId,
+        candidate: &crate::treesitter::summary::ForwardingCandidate,
+    ) -> bool {
+        matches!(candidate.callee, CalleeExpr::Method { .. })
+            && !candidate.self_fields.is_empty()
+            && self
+                .forward_fields(item, &candidate.self_fields)
+                .and_then(|fields| fields.last().copied())
+                .is_some_and(|field| !self.field_types.contains_key(&field))
     }
 
     /// Whether following forwarders from `from` reaches `to`.

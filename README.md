@@ -48,6 +48,8 @@ deslop-please --lang ts
 
 `speculative-abstraction` reports internal contracts such as a private trait backed by only one type. Concrete test doubles count as implementations, and public contracts are exempt.
 
+`thin-wrapper` reports types such as a facade with four public methods, three of which simply read fields or forward calls.
+
 ### It's not my fault 
 
 Sure, let's just mute them:

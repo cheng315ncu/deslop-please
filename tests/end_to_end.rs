@@ -2794,3 +2794,131 @@ fn a_go_error_branch_returning_a_nil_error_is_a_swallowed_error() {
         )
     );
 }
+
+#[test]
+fn thin_wrapper_reports_its_declaration_until_fixed() {
+    for (variant, line) in [
+        (None, Some(1)),
+        (Some("unrelated"), Some(2)),
+        (Some("substantive"), None),
+    ] {
+        let directory = workspace("thin_wrapper", variant, "thin_wrapper");
+        let rule = "thin-wrapper";
+        let result = run_without_path(&directory, &["--json", "thin_wrapper_fixture"]);
+        assert!(matches!(result.code, Some(0 | 1)), "{}", result.stderr);
+        let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+        let diagnostics: Vec<_> = report["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|diagnostic| diagnostic["lint"] == rule)
+            .collect();
+        assert_eq!(diagnostics.len(), usize::from(line.is_some()));
+        if let Some(line) = line {
+            assert_eq!(diagnostics[0]["key"], "thin_wrapper_fixture::Panel");
+            assert_eq!(diagnostics[0]["file"], "src/lib.rs");
+            assert_eq!(diagnostics[0]["line"], line);
+        }
+    }
+}
+
+#[test]
+fn methods_that_implement_an_interface_are_not_counted_as_thin() {
+    let wrong = unexpected_keys(
+        "wrapper_shapes",
+        WRAPPER,
+        &[("typescript_implements", &[]), ("python_abc_subclass", &[])],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn static_factories_count_as_constructors_not_methods() {
+    let wrong = unexpected_keys(
+        "wrapper_shapes",
+        WRAPPER,
+        &[
+            ("typescript_static_factory", &[]),
+            ("python_classmethod_factory", &[]),
+        ],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn rust_integration_test_helpers_are_test_code_and_not_thin_wrappers() {
+    let wrong = unexpected_keys(
+        "wrapper_shapes",
+        WRAPPER,
+        &[("integration_test_helper", &[])],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn facades_forwarding_to_standard_collections_are_thin() {
+    let wrong = unexpected_keys(
+        "wrapper_shapes",
+        WRAPPER,
+        &[
+            ("rust_hashmap_facade", &["wrapper_shapes::Registry"]),
+            (
+                "typescript_map_facade",
+                &["wrapper-shapes/web/registry::Registry"],
+            ),
+        ],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn javascript_and_typescript_fields_are_seen_however_they_are_declared() {
+    let wrong = unexpected_keys(
+        "wrapper_shapes",
+        WRAPPER,
+        &[
+            (
+                "javascript_constructor_fields",
+                &["wrapper-shapes/web/account::Account"],
+            ),
+            (
+                "typescript_mutable_field",
+                &["wrapper-shapes/web/facade::Facade"],
+            ),
+            (
+                "typescript_arrow_properties",
+                &["wrapper-shapes/web/account::Account"],
+            ),
+        ],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn clock_and_thin_wrapper_coexist_in_cli_and_sarif() {
+    let workspace = workspace("thin_wrapper", None, "clock-and-thin-wrapper");
+    write(
+        &workspace,
+        "tests/clock.rs",
+        "#[test]\nfn waits() { std::thread::sleep(std::time::Duration::from_millis(1)); }\n",
+    );
+    let help = run(&workspace, &["--help"]);
+    for lint in ["time-in-test", "thin-wrapper"] {
+        assert!(help.stdout.contains(lint));
+    }
+    let result = run(&workspace, &["--sarif"]);
+    assert_eq!(result.code, Some(1), "{}", result.stderr);
+    let json: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let rules = json["runs"][0]["tool"]["driver"]["rules"]
+        .as_array()
+        .unwrap();
+    let results = json["runs"][0]["results"].as_array().unwrap();
+    for lint in ["time-in-test", "thin-wrapper"] {
+        assert!(rules.iter().any(|rule| rule["id"] == lint));
+        assert!(results.iter().any(|result| result["ruleId"] == lint));
+    }
+    let allow = workspace.join("both.allow");
+    let allow = allow.to_str().unwrap();
+    assert_eq!(run(&workspace, &["--update-allow", allow]).code, Some(0));
+    assert_eq!(run(&workspace, &["--allow", allow]).code, Some(0));
+}
