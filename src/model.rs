@@ -263,6 +263,7 @@ pub struct Model {
     pub wrappers: HashMap<ItemId, Wrapper>,
     /// Every call in test code that waits on the real clock or reads it.
     pub clock_uses: Vec<ClockUse>,
+    pub contract_implementations: HashMap<ItemId, usize>,
     pub hollow_test_sites: Vec<(FileId, NodeId, CodeSite)>,
     pub silent_fallback_sites: Vec<(FileId, NodeId, CodeSite)>,
 }

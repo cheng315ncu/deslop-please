@@ -12,6 +12,7 @@
 //! (`clock`).
 
 mod clock;
+mod contracts;
 mod fresh;
 mod local_types;
 mod symbols;
@@ -59,6 +60,7 @@ struct Resolver {
     local_exports: HashMap<NodeId, HashMap<String, ItemId>>,
     /// Exported items of every module once re-exports reach a fixpoint.
     module_exports: HashMap<NodeId, HashMap<String, ItemId>>,
+    rust_public_items: HashSet<ItemId>,
     /// The default export of every module.
     module_default: HashMap<NodeId, ItemId>,
     /// Names a module imports or re-exports, by the name code uses for them.
@@ -160,6 +162,7 @@ impl Resolver {
                     }),
             );
         }
+        let contract_implementations = resolver.contract_implementations(&summaries);
         let mut silent_fallback_sites = Vec::new();
         for (index, summary) in summaries.into_iter().enumerate() {
             let file = &resolver.files[index];
@@ -175,6 +178,7 @@ impl Resolver {
             ));
         }
         Model {
+            contract_implementations,
             hollow_test_sites,
             silent_fallback_sites,
             tree: resolver.tree,
@@ -201,6 +205,7 @@ impl Resolver {
             module_decls: HashMap::new(),
             local_exports: HashMap::new(),
             module_exports: HashMap::new(),
+            rust_public_items: HashSet::new(),
             module_default: HashMap::new(),
             module_imports: HashMap::new(),
             module_namespaces: HashMap::new(),

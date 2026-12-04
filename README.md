@@ -46,6 +46,8 @@ deslop-please --lang ts
 
 `junk-drawer` reports modules with at least eight disconnected groups of entities that callers use from at least two other modules. A shared type or helper can connect the entities into one group.
 
+`speculative-abstraction` reports internal contracts such as a private trait backed by only one type. Concrete test doubles count as implementations, and public contracts are exempt.
+
 ### It's not my fault 
 
 Sure, let's just mute them:

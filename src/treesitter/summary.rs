@@ -44,6 +44,9 @@ pub struct FileSummary {
     pub is_test: bool,
     pub lines: usize,
     pub inline_modules: Vec<InlineModuleDecl>,
+    /// Unrestricted Rust module declarations and use items.
+    pub rust_public_modules: Vec<(ModuleScope, String)>,
+    pub rust_public_imports: Vec<usize>,
     pub imports: Vec<RawImport>,
     /// Local declarations exported under another name: `(local_name, exported_name)`.
     pub export_aliases: Vec<(String, String)>,
@@ -158,12 +161,21 @@ impl TypeExpr {
 pub struct ParamDecl {
     pub name: String,
     pub ty: Option<TypeExpr>,
+    /// True when a caller may leave it out (`tag?: number`).
+    pub optional: bool,
 }
 
 #[derive(Debug, Clone)]
 pub struct FunctionSig {
     pub params: Vec<ParamDecl>,
     pub return_type: Option<TypeExpr>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContractKind {
+    Nominal,
+    Structural,
+    Protocol,
 }
 
 #[derive(Debug, Clone)]
@@ -180,6 +192,14 @@ pub struct ItemDecl {
     pub impl_target: Option<TypeExpr>,
     /// For `ItemKind::Impl`: `Some(...)` if this is a trait implementation (`impl Trait for Type`).
     pub impl_trait: Option<TypeExpr>,
+    pub contract: Option<ContractKind>,
+    pub contract_public: bool,
+    /// Declared supertypes: a class's bases, a Go struct's embedded types, or
+    /// the contract a TypeScript value is annotated with when it implements it inline.
+    pub bases: Vec<TypeExpr>,
+    /// Names of the generic parameters a contract or `impl` declares.
+    pub type_params: Vec<String>,
+    pub abstract_method: bool,
     pub is_exported: bool,
     pub is_default_export: bool,
     pub trait_impl: bool,

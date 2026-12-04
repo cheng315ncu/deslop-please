@@ -6,6 +6,7 @@
 //! parent for every reference and function-body fact. Go names its method
 //! receiver (`q`), so the extractor maps that name to `self`.
 
+use crate::treesitter::summary::ContractKind;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
@@ -58,6 +59,8 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         is_test: file.is_test,
         lines,
         inline_modules: Vec::new(),
+        rust_public_modules: Vec::new(),
+        rust_public_imports: Vec::new(),
         imports: Vec::new(),
         export_aliases: Vec::new(),
         decls: Vec::new(),
@@ -228,6 +231,11 @@ impl<'a, 't> Extractor<'a, 't> {
             parent_decl: parent,
             impl_target: None,
             impl_trait: None,
+            contract: None,
+            contract_public: false,
+            bases: Vec::new(),
+            type_params: Vec::new(),
+            abstract_method: false,
             is_exported: false,
             is_default_export: false,
             trait_impl: false,
@@ -321,7 +329,26 @@ impl<'a, 't> Extractor<'a, 't> {
         let name = self.syntax.text(name).to_owned();
         let id = self.push_decl(Some(node_line(node)), name.clone(), ItemKind::Type, None);
         let exported = starts_uppercase(&name);
-        self.decl_mut(id).is_exported = exported;
+        let type_params = node
+            .child_by_field_name("type_parameters")
+            .into_iter()
+            .flat_map(named_children)
+            .flat_map(|param| {
+                named_children(param)
+                    .into_iter()
+                    .filter(|child| child.kind() == "identifier")
+            })
+            .map(|param| self.syntax.text(param).to_owned())
+            .collect();
+        let decl = self.decl_mut(id);
+        decl.is_exported = exported;
+        decl.type_params = type_params;
+        if node
+            .child_by_field_name("type")
+            .is_some_and(|ty| ty.kind() == "interface_type")
+        {
+            decl.contract = Some(ContractKind::Structural);
+        }
         self.index.add_holder(node.byte_range(), id);
         if let Some(ty) = node.child_by_field_name("type")
             && matches!(ty.kind(), "struct_type" | "interface_type")
@@ -342,11 +369,14 @@ impl<'a, 't> Extractor<'a, 't> {
             .filter(|child| child.kind() == "field_identifier")
             .map(|child| self.syntax.text(child).to_owned())
             .collect();
-        // An embedded field (`Item`, `*pkg.Item`) is named after its type.
+        // An embedded field (`Item`, `*pkg.Item`) is named after its type, and
+        // its methods are promoted to the struct.
         if names.is_empty()
-            && let Some(embedded) = ty.as_ref().and_then(|ty| ty.path.last().cloned())
+            && let Some(ty) = &ty
+            && let Some(embedded) = ty.path.last().cloned()
         {
             names.push(embedded);
+            self.decl_mut(parent).bases.push(ty.clone());
         }
         for name in names {
             let id = self.push_decl(
@@ -434,6 +464,7 @@ impl<'a, 't> Extractor<'a, 't> {
             Some(ParamDecl {
                 name: "self".to_owned(),
                 ty: Some(ty),
+                optional: false,
             }),
         );
         let id = self.push_decl(
@@ -968,12 +999,14 @@ impl<'a, 't> Extractor<'a, 't> {
                 [] => params.push(ParamDecl {
                     name: "_".to_owned(),
                     ty,
+                    optional: false,
                 }),
                 names => {
                     for name in names {
                         params.push(ParamDecl {
                             name: name.clone(),
                             ty: ty.clone(),
+                            optional: false,
                         });
                     }
                 }

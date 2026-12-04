@@ -16,6 +16,7 @@ mod pass_through_chain;
 mod parrot_comment;
 mod shallow;
 mod silent_fallback;
+mod speculative_abstraction;
 mod tangles;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -47,6 +48,7 @@ pub enum Lint {
     JunkDrawer,
     ParrotComment,
     SilentFallback,
+    SpeculativeAbstraction,
 }
 
 impl Lint {
@@ -66,6 +68,7 @@ impl Lint {
             Lint::JunkDrawer => "junk-drawer",
             Lint::ParrotComment => "parrot-comment",
             Lint::SilentFallback => "silent-fallback",
+            Lint::SpeculativeAbstraction => "speculative-abstraction",
         }
     }
 
@@ -85,6 +88,7 @@ impl Lint {
             "junk-drawer" => Some(Lint::JunkDrawer),
             "parrot-comment" => Some(Lint::ParrotComment),
             "silent-fallback" => Some(Lint::SilentFallback),
+            "speculative-abstraction" => Some(Lint::SpeculativeAbstraction),
             _ => None,
         }
     }
@@ -176,6 +180,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(junk_drawer::check(model, &graph, scope));
     diagnostics.extend(parrot_comment::check(model, scope));
     diagnostics.extend(silent_fallback::check(model, scope));
+    diagnostics.extend(speculative_abstraction::check(model, scope));
     diagnostics.sort_by(|a, b| (a.lint, &a.key, &a.location).cmp(&(b.lint, &b.key, &b.location)));
     diagnostics
 }

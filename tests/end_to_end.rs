@@ -2313,3 +2313,218 @@ fn a_source_file_that_is_not_utf8_is_still_checked() {
         )
     );
 }
+
+#[test]
+fn speculative_abstraction_reports_its_declaration_until_fixed() {
+    for (variant, line) in [
+        (None, Some(1)),
+        (Some("unrelated"), Some(2)),
+        (Some("test_double"), None),
+    ] {
+        let directory = workspace(
+            "speculative_abstraction",
+            variant,
+            "speculative_abstraction",
+        );
+        let rule = "speculative-abstraction";
+        let result = run_without_path(&directory, &["--json", "speculative_abstraction_fixture"]);
+        assert!(matches!(result.code, Some(0 | 1)), "{}", result.stderr);
+        let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+        let diagnostics: Vec<_> = report["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|diagnostic| diagnostic["lint"] == rule)
+            .collect();
+        assert_eq!(diagnostics.len(), usize::from(line.is_some()));
+        if let Some(line) = line {
+            assert_eq!(
+                diagnostics[0]["key"],
+                "speculative_abstraction_fixture::Estimate"
+            );
+            assert_eq!(diagnostics[0]["file"], "src/lib.rs");
+            assert_eq!(diagnostics[0]["line"], line);
+        }
+    }
+}
+
+#[test]
+fn contracts_only_count_structurally_compatible_methods() {
+    let directory = workspace("speculative_abstraction", None, "contract-method-scope");
+    for (language, path, line) in [
+        ("go", "golocal/rate.go", 3),
+        ("typescript", "web/rate.ts", 1),
+    ] {
+        let result = run_without_path(&directory, &["--json", "--lang", language]);
+        assert_eq!(result.code, Some(1), "{}", result.stderr);
+        let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+        let diagnostics = report["diagnostics"].as_array().unwrap();
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0]["lint"], "speculative-abstraction");
+        assert_eq!(diagnostics[0]["file"], path);
+        assert_eq!(diagnostics[0]["line"], line);
+        assert!(
+            diagnostics[0]["message"]
+                .as_str()
+                .unwrap()
+                .ends_with("(found 1)")
+        );
+    }
+}
+
+fn rule_keys(family: &str, variant: &str, rule: &str) -> Vec<String> {
+    let directory = workspace(family, Some(variant), &format!("{family}-{variant}"));
+    let result = run_without_path(&directory, &["--json"]);
+    assert!(matches!(result.code, Some(0 | 1)), "{}", result.stderr);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let mut keys: Vec<String> = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|diagnostic| diagnostic["lint"] == rule)
+        .map(|diagnostic| diagnostic["key"].as_str().unwrap().to_owned())
+        .collect();
+    keys.sort();
+    keys
+}
+
+fn unexpected_keys(family: &str, rule: &str, cases: &[(&str, &[&str])]) -> Vec<String> {
+    cases
+        .iter()
+        .filter_map(|&(variant, expected)| {
+            let found = rule_keys(family, variant, rule);
+            (found != expected)
+                .then(|| format!("{variant}: expected {expected:?}, found {found:?}"))
+        })
+        .collect()
+}
+
+#[test]
+fn rust_impls_on_primitives_str_blankets_and_macros_count_as_implementations() {
+    let wrong = unexpected_keys(
+        "contract_shapes",
+        CONTRACT,
+        &[
+            ("primitive_impls", &[]),
+            ("str_impls", &[]),
+            ("blanket_impl", &[]),
+            ("macro_impls", &[]),
+        ],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn several_impls_on_one_type_count_as_separate_implementations() {
+    let wrong = unexpected_keys(
+        "contract_shapes",
+        CONTRACT,
+        &[
+            ("generic_trait_arguments", &[]),
+            ("reference_and_box_impls", &[]),
+        ],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn contracts_without_methods_are_not_speculative() {
+    let wrong = unexpected_keys(
+        "contract_shapes",
+        CONTRACT,
+        &[
+            ("data_interface", &[]),
+            ("type_constraint", &[]),
+            ("empty_interface", &[]),
+            ("data_protocol", &[]),
+        ],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn generic_structural_contracts_match_their_instantiations() {
+    let wrong = unexpected_keys(
+        "contract_shapes",
+        CONTRACT,
+        &[
+            ("typescript_generic_interface", &[]),
+            ("go_generic_interface", &[]),
+            ("python_generic_protocol", &[]),
+        ],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn typescript_structural_matches_include_literals_property_signatures_callables_and_optional_parameters()
+ {
+    let wrong = unexpected_keys(
+        "contract_shapes",
+        CONTRACT,
+        &[
+            ("object_literal_implementations", &[]),
+            ("property_signature", &[]),
+            ("callable_interface", &[]),
+            ("optional_extra_parameter", &[]),
+        ],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn go_contracts_resolve_embedded_interfaces_and_promoted_methods() {
+    let wrong = unexpected_keys(
+        "contract_shapes",
+        CONTRACT,
+        &[("embedded_interfaces", &[]), ("promoted_methods", &[])],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn internal_contracts_with_one_implementation_are_reported_however_declared() {
+    let wrong = unexpected_keys(
+        "contract_shapes",
+        CONTRACT,
+        &[
+            (
+                "pub_trait_in_private_module",
+                &["contract_shapes::engine::Rate"],
+            ),
+            ("abcmeta_contract", &["pyshapes.rate::_Rate"]),
+            (
+                "type_alias_contract",
+                &["contract-shapes/web/rate::RateSource"],
+            ),
+        ],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn rust_contract_visibility_follows_public_modules_and_reexports() {
+    let directory = workspace("rust_contract_visibility", None, "rust-contract-visibility");
+    let result = run_without_path(&directory, &["--json"]);
+    assert!(matches!(result.code, Some(0 | 1)), "{}", result.stderr);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let mut keys: Vec<_> = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|diagnostic| diagnostic["lint"] == "speculative-abstraction")
+        .map(|diagnostic| diagnostic["key"].as_str().unwrap())
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "rust_contract_visibility::hidden::ParentRestricted",
+            "rust_contract_visibility::hidden::Restricted",
+            "rust_contract_visibility::hidden::SeparateInternal",
+            "rust_contract_visibility::hidden::crate_only::RestrictedModule",
+            "rust_contract_visibility::hidden::inner::private_nested::NestedInternal",
+            "rust_contract_visibility::inline_hidden::InlineInternal",
+        ]
+    );
+}

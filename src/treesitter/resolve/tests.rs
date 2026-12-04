@@ -68,6 +68,8 @@ fn summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         is_test: file.is_test,
         lines,
         inline_modules: Vec::new(),
+        rust_public_modules: Vec::new(),
+        rust_public_imports: Vec::new(),
         imports: Vec::new(),
         export_aliases: Vec::new(),
         decls: Vec::new(),
@@ -89,6 +91,11 @@ fn decl(local: u32, name: &str, kind: ItemKind) -> ItemDecl {
         parent_decl: None,
         impl_target: None,
         impl_trait: None,
+        contract: None,
+        contract_public: false,
+        bases: Vec::new(),
+        type_params: Vec::new(),
+        abstract_method: false,
         is_exported: true,
         is_default_export: false,
         trait_impl: false,
@@ -141,6 +148,7 @@ fn signature(params: &[(&str, Option<TypeExpr>)], ret: Option<TypeExpr>) -> Func
             .map(|(name, ty)| ParamDecl {
                 name: (*name).to_owned(),
                 ty: ty.clone(),
+                optional: false,
             })
             .collect(),
         return_type: ret,
