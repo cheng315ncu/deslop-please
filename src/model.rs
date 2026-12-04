@@ -288,6 +288,7 @@ pub struct File {
     /// Every line of its text, blank and comment lines too.
     pub lines: usize,
     pub boolean_signatures: Vec<(NodeId, BooleanSignature)>,
+    pub parrot_comments: Vec<(NodeId, ParrotComment)>,
 }
 
 /// Facts about a function's callable signature.
@@ -297,6 +298,14 @@ pub struct BooleanSignature {
     pub line: u32,
     pub arity: usize,
     pub booleans: usize,
+}
+
+/// A comment whose wording repeats the next statement.
+#[derive(Debug, Clone)]
+pub struct ParrotComment {
+    pub owner: String,
+    pub text: String,
+    pub line: u32,
 }
 
 #[derive(Debug)]
@@ -462,6 +471,7 @@ pub mod tests {
                     test: false,
                     lines: 1,
                     boolean_signatures: Vec::new(),
+                    parrot_comments: Vec::new(),
                 });
             }
             node
@@ -475,6 +485,7 @@ pub mod tests {
                 test: false,
                 lines,
                 boolean_signatures: Vec::new(),
+                parrot_comments: Vec::new(),
             });
         }
 

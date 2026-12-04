@@ -62,6 +62,7 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         export_aliases: Vec::new(),
         decls: Vec::new(),
         boolean_signatures: Vec::new(),
+        parrot_comments: Vec::new(),
         refs: Vec::new(),
         hollow_tests: Default::default(),
     }
@@ -155,6 +156,11 @@ pub(super) fn summarize(file: &DiscoveredFile, source: &str) -> FileSummary {
     refs.sort_by_key(|(offset, _)| *offset);
     summary.boolean_signatures =
         crate::treesitter::lang::boolean_trap::collect(tree.root_node(), source, file.language)
+            .into_iter()
+            .map(|(_, fact)| (ModuleScope::FileRoot, fact))
+            .collect();
+    summary.parrot_comments =
+        crate::treesitter::lang::parrot_comment::collect(tree.root_node(), source, file.language)
             .into_iter()
             .map(|(_, fact)| (ModuleScope::FileRoot, fact))
             .collect();

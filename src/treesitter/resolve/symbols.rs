@@ -74,6 +74,11 @@ impl Resolver {
                         .iter()
                         .map(|(scope, fact)| (scopes[scope], fact.clone()))
                         .collect(),
+                    parrot_comments: summary
+                        .parrot_comments
+                        .iter()
+                        .map(|(scope, fact)| (scopes[scope], fact.clone()))
+                        .collect(),
                 },
                 benchmark: layout.benchmarks.contains(&summary.file_path),
                 discovered: found,

@@ -49,6 +49,7 @@ pub struct FileSummary {
     pub export_aliases: Vec<(String, String)>,
     pub decls: Vec<ItemDecl>,
     pub boolean_signatures: Vec<(ModuleScope, crate::model::BooleanSignature)>,
+    pub parrot_comments: Vec<(ModuleScope, crate::model::ParrotComment)>,
     pub refs: Vec<RawRef>,
     pub hollow_tests: HollowTests,
 }

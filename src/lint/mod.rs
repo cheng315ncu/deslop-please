@@ -13,6 +13,7 @@ mod junk_drawer;
 mod layout;
 mod leaks;
 mod pass_through_chain;
+mod parrot_comment;
 mod shallow;
 mod tangles;
 
@@ -43,6 +44,7 @@ pub enum Lint {
     FeatureEnvy,
     HollowTest,
     JunkDrawer,
+    ParrotComment,
 }
 
 impl Lint {
@@ -60,6 +62,7 @@ impl Lint {
             Lint::FeatureEnvy => "feature-envy",
             Lint::HollowTest => "hollow-test",
             Lint::JunkDrawer => "junk-drawer",
+            Lint::ParrotComment => "parrot-comment",
         }
     }
 
@@ -77,6 +80,7 @@ impl Lint {
             "feature-envy" => Some(Lint::FeatureEnvy),
             "hollow-test" => Some(Lint::HollowTest),
             "junk-drawer" => Some(Lint::JunkDrawer),
+            "parrot-comment" => Some(Lint::ParrotComment),
             _ => None,
         }
     }
@@ -166,6 +170,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(feature_envy::check(model, scope));
     diagnostics.extend(hollow_test::check(model, scope));
     diagnostics.extend(junk_drawer::check(model, &graph, scope));
+    diagnostics.extend(parrot_comment::check(model, scope));
     diagnostics.sort_by(|a, b| (a.lint, &a.key, &a.location).cmp(&(b.lint, &b.key, &b.location)));
     diagnostics
 }

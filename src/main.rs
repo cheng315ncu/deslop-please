@@ -60,7 +60,7 @@ usage: {TOOL} [crate_or_mod] [--allow <path>] [--update-allow <path>]
        [--json | --sarif]
 
 Runs the lints (module-cycle, tangle, field-leak, shallow-module,
-wide-directory, long-file, time-in-test, pass-through-chain, boolean-trap, feature-envy, hollow-test, junk-drawer) on the Rust,
+wide-directory, long-file, time-in-test, pass-through-chain, boolean-trap, feature-envy, hollow-test, junk-drawer, parrot-comment) on the Rust,
 TypeScript/JavaScript, Go and Python workspace.
 
 options:

@@ -69,6 +69,7 @@ pub(crate) fn extract(
         export_aliases: Vec::new(),
         decls: Vec::new(),
         boolean_signatures: Vec::new(),
+        parrot_comments: Vec::new(),
         refs: Vec::new(),
         hollow_tests: Default::default(),
     };
@@ -94,6 +95,11 @@ pub(crate) fn extract(
     extractor.run(tree.root_node());
     extractor.summary.boolean_signatures =
         crate::treesitter::lang::boolean_trap::collect(tree.root_node(), source, file.language)
+            .into_iter()
+            .map(|(_, fact)| (ModuleScope::FileRoot, fact))
+            .collect();
+    extractor.summary.parrot_comments =
+        crate::treesitter::lang::parrot_comment::collect(tree.root_node(), source, file.language)
             .into_iter()
             .filter(|(byte, _)| {
                 !extractor.scope.is_test_at(*byte) && !extractor.scope.is_skipped_at(*byte)

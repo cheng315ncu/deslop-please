@@ -113,6 +113,12 @@ A function that adds together four distinct measurements from another module and
 
 A test should check behavior it actually exercises. For example, calling `total(3)` and asserting `true` passes even if `total` returns the wrong value. Assert the result instead, as in `assert_eq!(total(3), 4)`. Recognized test assertions may also check a production error or a mock that production code uses.
 
+### parrot-comment
+
+Adjacent comments such as `// Increment retry count.` above
+`retry_count += increment;` repeat what readers can already see. Use a
+comment to explain why the scheduler needs that retry.
+
 ## License
 
 MIT
