@@ -94,6 +94,13 @@ A test that sleeps or reads the clock is guessing at a timing the interface does
 
 ![time-in-test: before, the test drains starts its work and sleeps 100 ms, hoping the work is done; after, it joins the thread the work runs on and waits exactly as long as the work takes](docs/time-in-test.svg)
 
+### structural-clone
+
+Long functions in different files that repeat the same operators, control
+flow, and external references tend to drift as their copies change. A pair
+of 25-line ledger calculations with renamed locals and different limits can
+usually share one calculation that takes the limit as an input.
+
 ## License
 
 MIT

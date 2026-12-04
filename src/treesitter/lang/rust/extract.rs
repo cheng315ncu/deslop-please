@@ -70,6 +70,7 @@ pub(crate) fn extract(
         imports: Vec::new(),
         export_aliases: Vec::new(),
         decls: Vec::new(),
+        structural_bodies: Vec::new(),
         refs: Vec::new(),
     };
     let Some(tree) = parse_rust(source) else {
@@ -92,6 +93,14 @@ pub(crate) fn extract(
         line_offset: 0,
     };
     extractor.run(tree.root_node());
+    extractor.summary.structural_bodies =
+        crate::treesitter::lang::structural_clone::collect(tree.root_node(), source, file.language)
+            .into_iter()
+            .filter(|(byte, _)| {
+                !extractor.scope.is_test_at(*byte) && !extractor.scope.is_skipped_at(*byte)
+            })
+            .map(|(byte, fact)| (extractor.scope.module_at(byte), fact))
+            .collect();
     extractor.finish()
 }
 

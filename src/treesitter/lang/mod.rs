@@ -3,6 +3,7 @@
 pub mod go;
 pub mod python;
 pub mod rust;
+mod structural_clone;
 pub mod typescript;
 
 use std::collections::{HashMap, HashSet};
@@ -175,6 +176,7 @@ fn path_glob_match(pattern: &[&str], path: &[&str]) -> bool {
     }
 }
 
+/// `*` and `?` matching, where neither crosses a path separator.
 fn wildcard_match(pattern: &str, text: &str) -> bool {
     let pattern: Vec<char> = pattern.chars().collect();
     let text: Vec<char> = text.chars().collect();

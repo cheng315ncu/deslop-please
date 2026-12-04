@@ -9,6 +9,7 @@ mod cycles;
 mod layout;
 mod leaks;
 mod shallow;
+mod structural_clone;
 mod tangles;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -33,6 +34,8 @@ pub enum Lint {
     WideDirectory,
     LongFile,
     TimeInTest,
+
+    StructuralClone,
 }
 
 impl Lint {
@@ -45,6 +48,8 @@ impl Lint {
             Lint::WideDirectory => "wide-directory",
             Lint::LongFile => "long-file",
             Lint::TimeInTest => "time-in-test",
+
+            Lint::StructuralClone => "structural-clone",
         }
     }
 
@@ -57,6 +62,8 @@ impl Lint {
             "wide-directory" => Some(Lint::WideDirectory),
             "long-file" => Some(Lint::LongFile),
             "time-in-test" => Some(Lint::TimeInTest),
+
+            "structural-clone" => Some(Lint::StructuralClone),
             _ => None,
         }
     }
@@ -83,6 +90,7 @@ pub struct Diagnostic {
 /// found, at a size a reader takes in at once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Picture {
+    None,
     /// Members that know each other in a circle, from its cheapest tie: each
     /// step's member knows the next step's, and the last step's the first's.
     /// `rest` says what of the whole the circle leaves out.
@@ -140,6 +148,8 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(shallow::check(model, &graph, scope));
     diagnostics.extend(layout::check(model, scope));
     diagnostics.extend(clocks::check(model, scope));
+
+    diagnostics.extend(structural_clone::check(model, scope));
     diagnostics.sort_by(|a, b| a.lint.cmp(&b.lint).then_with(|| a.key.cmp(&b.key)));
     diagnostics
 }

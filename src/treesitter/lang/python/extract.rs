@@ -17,7 +17,7 @@ use crate::model::ItemKind;
 use crate::treesitter::lang::{DiscoveredFile, Language, last_argument, written_zero};
 use crate::treesitter::query::{CompiledQuery, ScopeIndex, line_count, node_line};
 use crate::treesitter::summary::{
-    AccessMode, AccessorCandidate, AccessorFieldOp, CalleeExpr, FileSummary, ForwardingCandidate,
+    AccessMode, AccessorCandidate, CalleeExpr, FileSummary, ForwardingCandidate,
     FunctionBodySummary, FunctionSig, ImportKind, ItemDecl, LocalBinding, LocalDeclId, ModuleScope,
     ParamDecl, RawImport, RawRef, RawRefKind, ReceiverExpr, TypeExpr,
 };
@@ -81,6 +81,7 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         imports: Vec::new(),
         export_aliases: Vec::new(),
         decls: Vec::new(),
+        structural_bodies: Vec::new(),
         refs: Vec::new(),
     }
 }
@@ -159,6 +160,11 @@ pub(super) fn summarize(file: &DiscoveredFile, source: &str) -> FileSummary {
         ..
     } = extractor;
     refs.sort_by_key(|(offset, _)| *offset);
+    summary.structural_bodies =
+        crate::treesitter::lang::structural_clone::collect(tree.root_node(), source, file.language)
+            .into_iter()
+            .map(|(_, fact)| (ModuleScope::FileRoot, fact))
+            .collect();
     summary.refs = refs.into_iter().map(|(_, reference)| reference).collect();
     summary
 }
@@ -234,39 +240,6 @@ struct Extractor<'a, 't> {
 impl<'a, 't> Extractor<'a, 't> {
     fn text(&self, node: Node) -> &'a str {
         self.syntax.text(node)
-    }
-
-    fn push_decl(
-        &mut self,
-        name: String,
-        kind: ItemKind,
-        parent: Option<LocalDeclId>,
-    ) -> LocalDeclId {
-        let id = LocalDeclId(
-            u32::try_from(self.summary.decls.len()).expect("fewer than 2^32 declarations"),
-        );
-        self.summary.decls.push(ItemDecl {
-            local_id: id,
-            scope: ModuleScope::FileRoot,
-            name,
-            kind,
-            parent_decl: parent,
-            impl_target: None,
-            impl_trait: None,
-            is_exported: false,
-            is_default_export: false,
-            trait_impl: false,
-            takes_self: false,
-            self_is_shared_ref: false,
-            holds_nothing: false,
-            is_test: self.file.is_test,
-            clock_paused: false,
-            type_annotation: None,
-            signature: None,
-            making: None,
-            body_summary: None,
-        });
-        id
     }
 
     fn decl_mut(&mut self, id: LocalDeclId) -> &mut ItemDecl {
@@ -362,7 +335,7 @@ impl<'a, 't> Extractor<'a, 't> {
             return;
         };
         let name = self.text(name).to_owned();
-        let id = self.push_decl(name, ItemKind::Type, None);
+        let id = self.summary.push_decl(name, ItemKind::Type, None);
         // Python has no private declarations: from mod import _foo is legal.
         self.decl_mut(id).is_exported = true;
         self.index.add_holder(node.byte_range(), id);
@@ -405,7 +378,7 @@ impl<'a, 't> Extractor<'a, 't> {
                 .params
                 .first()
                 .is_some_and(|param| param.name == "self");
-        let id = self.push_decl(name, ItemKind::Function, parent);
+        let id = self.summary.push_decl(name, ItemKind::Function, parent);
         let decl = self.decl_mut(id);
         decl.is_exported = parent.is_none();
         decl.takes_self = takes_self;
@@ -436,7 +409,7 @@ impl<'a, 't> Extractor<'a, 't> {
                 let name = self.text(left).to_owned();
                 match holder.map(|id| (id, self.summary.decls[id.0 as usize].kind)) {
                     None => {
-                        let id = self.push_decl(name, ItemKind::Constant, None);
+                        let id = self.summary.push_decl(name, ItemKind::Constant, None);
                         let decl = self.decl_mut(id);
                         decl.is_exported = true;
                         decl.type_annotation = ty;
@@ -574,7 +547,9 @@ impl<'a, 't> Extractor<'a, 't> {
             }
             return existing;
         }
-        let id = self.push_decl(name.clone(), ItemKind::Field, Some(class));
+        let id = self
+            .summary
+            .push_decl(name.clone(), ItemKind::Field, Some(class));
         self.decl_mut(id).type_annotation = ty;
         self.fields.insert((class, name), id);
         if let Some(value) = value {
@@ -1022,32 +997,14 @@ impl<'a, 't> Extractor<'a, 't> {
     }
 
     fn accessor_candidate(facts: &BodyFacts) -> Option<AccessorCandidate> {
-        if !facts.field_ops.iter().any(|op| op.write || op.returned) {
-            return None;
-        }
-        let mut ops: Vec<AccessorFieldOp> = Vec::new();
-        for op in &facts.field_ops {
-            // Python objects are references, but resolve decides plainness from
-            // the field's declared type; only an overwrite is written outright.
-            let lent = op.write;
-            if let Some(existing) = ops.iter_mut().find(|entry| entry.field_name == op.field) {
-                existing.is_lent_or_written |= lent;
-                existing.is_write |= op.write;
-            } else {
-                ops.push(AccessorFieldOp {
-                    field_name: op.field.clone(),
-                    is_lent_or_written: lent,
-                    is_shared_borrow: false,
-                    is_write: op.write,
-                });
-            }
-        }
-        Some(AccessorCandidate {
-            ops,
-            takes_self_by_value: false,
-            returns_copies: false,
-            lends_to_write: false,
-        })
+        // Python objects are references, but resolve decides plainness from
+        // the field's declared type; only an overwrite is written outright.
+        let accesses: Vec<_> = facts
+            .field_ops
+            .iter()
+            .map(|op| (op.field.as_str(), op.write, op.returned))
+            .collect();
+        AccessorCandidate::from_overwrites(&accesses)
     }
 
     fn forwarding_candidate(&self, body: Node, params: &[String]) -> Option<ForwardingCandidate> {

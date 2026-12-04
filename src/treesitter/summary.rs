@@ -46,7 +46,41 @@ pub struct FileSummary {
     /// Local declarations exported under another name: `(local_name, exported_name)`.
     pub export_aliases: Vec<(String, String)>,
     pub decls: Vec<ItemDecl>,
+    pub structural_bodies: Vec<(ModuleScope, crate::model::StructuralBody)>,
     pub refs: Vec<RawRef>,
+}
+
+impl FileSummary {
+    pub fn push_decl(
+        &mut self,
+        name: String,
+        kind: ItemKind,
+        parent: Option<LocalDeclId>,
+    ) -> LocalDeclId {
+        let id =
+            LocalDeclId(u32::try_from(self.decls.len()).expect("fewer than 2^32 declarations"));
+        self.decls.push(ItemDecl {
+            local_id: id,
+            scope: ModuleScope::FileRoot,
+            name,
+            kind,
+            parent_decl: parent,
+            impl_target: None,
+            impl_trait: None,
+            is_exported: false,
+            is_default_export: false,
+            trait_impl: false,
+            takes_self: false,
+            self_is_shared_ref: false,
+            holds_nothing: false,
+            is_test: self.is_test,
+            type_annotation: None,
+            signature: None,
+            making: None,
+            body_summary: None,
+        });
+        id
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -275,6 +309,39 @@ pub struct AccessorCandidate {
     /// True if the body overwrites through interior mutability, calls a
     /// parameter, or returns a mutable borrow, guard, or raw pointer.
     pub lends_to_write: bool,
+}
+
+impl AccessorCandidate {
+    /// The candidate of a language without borrow syntax, where only an
+    /// overwrite lends or writes a field: one `(field, written, returned)` per access.
+    pub fn from_overwrites(accesses: &[(&str, bool, bool)]) -> Option<Self> {
+        if !accesses
+            .iter()
+            .any(|(_, write, returned)| *write || *returned)
+        {
+            return None;
+        }
+        let mut ops: Vec<AccessorFieldOp> = Vec::new();
+        for &(field, write, _) in accesses {
+            if let Some(existing) = ops.iter_mut().find(|entry| entry.field_name == field) {
+                existing.is_lent_or_written |= write;
+                existing.is_write |= write;
+            } else {
+                ops.push(AccessorFieldOp {
+                    field_name: field.to_owned(),
+                    is_lent_or_written: write,
+                    is_shared_borrow: false,
+                    is_write: write,
+                });
+            }
+        }
+        Some(Self {
+            ops,
+            takes_self_by_value: false,
+            returns_copies: false,
+            lends_to_write: false,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Default)]

@@ -204,10 +204,19 @@ fn sarif_output_reports_diagnostics() {
     );
     let run_obj = &value["runs"][0];
     assert_eq!(run_obj["tool"]["driver"]["name"], TOOL);
-    assert_eq!(
-        run_obj["tool"]["driver"]["rules"].as_array().unwrap().len(),
-        7
-    );
+    let rules = run_obj["tool"]["driver"]["rules"].as_array().unwrap();
+    for id in [
+        "module-cycle",
+        "tangle",
+        "field-leak",
+        "shallow-module",
+        "wide-directory",
+        "long-file",
+        "time-in-test",
+        "structural-clone",
+    ] {
+        assert!(rules.iter().any(|rule| rule["id"] == id));
+    }
     assert_eq!(run_obj["results"], serde_json::json!([]));
 
     let leak_workspace = workspace("field_leak", None, "sarif-field-leak");
@@ -1152,4 +1161,140 @@ fn outside_a_workspace_or_with_a_missing_language_reports_error() {
         "{}",
         unknown.stderr
     );
+}
+
+#[test]
+fn structural_clone_reports_one_group_and_preserves_different_external_calls() {
+    let base = workspace("structural_clone", None, "structural-clone");
+    let key = "src/arrivals.rs::inbound | src/departures.rs::outbound";
+    let report = run_without_path(&base, &["--json", "clone_fixture::arrivals"]);
+    assert_eq!(report.code, Some(1), "{}", report.stderr);
+    let json: serde_json::Value = serde_json::from_str(&report.stdout).unwrap();
+    assert_eq!(json["count"], 1);
+    let diagnostic = &json["diagnostics"][0];
+    assert_eq!(diagnostic["lint"], "structural-clone");
+    assert_eq!(diagnostic["key"], key);
+    assert_eq!(diagnostic["file"], "src/arrivals.rs");
+    assert_eq!(diagnostic["line"], 1);
+    assert_eq!(
+        diagnostic["notes"][0],
+        "src/departures.rs:1:1: copied in `outbound`"
+    );
+
+    let sarif = run(&base, &["--sarif"]);
+    let json: serde_json::Value = serde_json::from_str(&sarif.stdout).unwrap();
+    assert_eq!(json["runs"][0]["results"][0]["ruleId"], "structural-clone");
+    assert_eq!(
+        variant_keys("structural_clone", Some("unrelated")),
+        [format!("structural-clone {key}")]
+    );
+    assert!(variant_keys("structural_clone", Some("fixed")).is_empty());
+}
+
+/// The `structural-clone` keys that a variant of `structural_clone_probes` reports.
+fn clone_keys(variant: &str) -> Vec<String> {
+    let test = format!("structural_clone_probes-{variant}");
+    let probe = workspace("structural_clone_probes", Some(variant), &test);
+    let result = run_without_path(&probe, &["--json"]);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["lint"] == "structural-clone")
+        .map(|d| d["key"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// The variants whose clone pair is not reported as exactly one group.
+fn unreported_clones(variants: &[&'static str]) -> Vec<(&'static str, Vec<String>)> {
+    variants
+        .iter()
+        .map(|variant| (*variant, clone_keys(variant)))
+        .filter(|(_, keys)| keys.len() != 1)
+        .collect()
+}
+
+#[test]
+fn structural_clone_probe_base_has_no_clones() {
+    let base = workspace(
+        "structural_clone_probes",
+        None,
+        "structural_clone_probes-base",
+    );
+    let result = run_without_path(&base, &["--json"]);
+    assert!(
+        !result.stdout.contains("structural-clone"),
+        "{}",
+        result.stdout
+    );
+}
+
+#[test]
+fn string_and_docstring_lines_do_not_count_toward_the_clone_threshold() {
+    let reported: Vec<_> = ["rust_multiline_string", "python_docstring"]
+        .into_iter()
+        .map(|variant| (variant, clone_keys(variant)))
+        .filter(|(_, keys)| !keys.is_empty())
+        .collect();
+    assert!(reported.is_empty(), "{reported:#?}");
+}
+
+#[test]
+fn a_clone_containing_a_closure_lambda_or_arrow_is_still_reported() {
+    let missed = unreported_clones(&["rust_closure", "ts_arrow", "python_lambda"]);
+    assert!(missed.is_empty(), "{missed:#?}");
+}
+
+#[test]
+fn a_clone_that_shadows_a_local_is_still_reported() {
+    assert_eq!(
+        clone_keys("rust_shadowing"),
+        ["src/a.rs::first | src/b.rs::second"]
+    );
+}
+
+#[test]
+fn clones_with_renamed_pattern_binders_still_match() {
+    let missed = unreported_clones(&[
+        "rust_if_let",
+        "python_comprehension",
+        "python_with_as",
+        "ts_destructuring",
+        "ts_catch",
+    ]);
+    assert!(missed.is_empty(), "{missed:#?}");
+}
+
+#[test]
+fn the_clone_threshold_is_more_than_twenty_code_lines_in_every_language() {
+    let counts: Vec<(&str, usize)> = [
+        "rust_20_lines",
+        "rust_21_lines",
+        "python_20_lines",
+        "python_21_lines",
+    ]
+    .into_iter()
+    .map(|variant| (variant, clone_keys(variant).len()))
+    .collect();
+    assert_eq!(
+        counts,
+        [
+            ("rust_20_lines", 0),
+            ("rust_21_lines", 1),
+            ("python_20_lines", 0),
+            ("python_21_lines", 1),
+        ]
+    );
+}
+
+#[test]
+fn go_method_clone_keys_name_each_member_distinctly() {
+    let keys = clone_keys("go_receivers");
+    assert_eq!(keys.len(), 1, "{keys:#?}");
+    let mut members: Vec<&str> = keys[0].split(" | ").collect();
+    assert_eq!(members.len(), 3, "{}", keys[0]);
+    members.sort();
+    members.dedup();
+    assert_eq!(members.len(), 3, "members share a name in {}", keys[0]);
 }

@@ -61,6 +61,7 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         imports: Vec::new(),
         export_aliases: Vec::new(),
         decls: Vec::new(),
+        structural_bodies: Vec::new(),
         refs: Vec::new(),
     }
 }
@@ -142,6 +143,11 @@ pub(super) fn summarize(file: &DiscoveredFile, source: &str) -> FileSummary {
         ..
     } = extractor;
     refs.sort_by_key(|(offset, _)| *offset);
+    summary.structural_bodies =
+        crate::treesitter::lang::structural_clone::collect(tree.root_node(), source, file.language)
+            .into_iter()
+            .map(|(_, fact)| (ModuleScope::FileRoot, fact))
+            .collect();
     summary.refs = refs.into_iter().map(|(_, reference)| reference).collect();
     summary
 }
@@ -177,39 +183,6 @@ struct Extractor<'a, 't> {
 }
 
 impl<'a, 't> Extractor<'a, 't> {
-    fn push_decl(
-        &mut self,
-        name: String,
-        kind: ItemKind,
-        parent: Option<LocalDeclId>,
-    ) -> LocalDeclId {
-        let id = LocalDeclId(
-            u32::try_from(self.summary.decls.len()).expect("fewer than 2^32 declarations"),
-        );
-        self.summary.decls.push(ItemDecl {
-            local_id: id,
-            scope: ModuleScope::FileRoot,
-            name,
-            kind,
-            parent_decl: parent,
-            impl_target: None,
-            impl_trait: None,
-            is_exported: false,
-            is_default_export: false,
-            trait_impl: false,
-            takes_self: false,
-            self_is_shared_ref: false,
-            holds_nothing: false,
-            is_test: self.file.is_test,
-            clock_paused: false,
-            type_annotation: None,
-            signature: None,
-            making: None,
-            body_summary: None,
-        });
-        id
-    }
-
     fn decl_mut(&mut self, id: LocalDeclId) -> &mut ItemDecl {
         &mut self.summary.decls[id.0 as usize]
     }
@@ -285,7 +258,7 @@ impl<'a, 't> Extractor<'a, 't> {
             return;
         };
         let name = self.syntax.text(name).to_owned();
-        let id = self.push_decl(name.clone(), ItemKind::Type, None);
+        let id = self.summary.push_decl(name.clone(), ItemKind::Type, None);
         let exported = starts_uppercase(&name);
         self.decl_mut(id).is_exported = exported;
         self.index.add_holder(node.byte_range(), id);
@@ -315,7 +288,9 @@ impl<'a, 't> Extractor<'a, 't> {
             names.push(embedded);
         }
         for name in names {
-            let id = self.push_decl(name.clone(), ItemKind::Field, Some(parent));
+            let id = self
+                .summary
+                .push_decl(name.clone(), ItemKind::Field, Some(parent));
             let exported = starts_uppercase(&name);
             let decl = self.decl_mut(id);
             decl.is_exported = exported;
@@ -333,7 +308,9 @@ impl<'a, 't> Extractor<'a, 't> {
         };
         let name = self.syntax.text(name).to_owned();
         let signature = self.signature_of(node, None);
-        let id = self.push_decl(name.clone(), ItemKind::Function, Some(parent));
+        let id = self
+            .summary
+            .push_decl(name.clone(), ItemKind::Function, Some(parent));
         let exported = starts_uppercase(&name);
         let decl = self.decl_mut(id);
         decl.is_exported = exported;
@@ -349,7 +326,9 @@ impl<'a, 't> Extractor<'a, 't> {
         let name = self.syntax.text(name_node).to_owned();
         let signature = self.signature_of(node, None);
         let making = self.making(node);
-        let id = self.push_decl(name.clone(), ItemKind::Function, None);
+        let id = self
+            .summary
+            .push_decl(name.clone(), ItemKind::Function, None);
         let exported = starts_uppercase(&name);
         let decl = self.decl_mut(id);
         decl.is_exported = exported;
@@ -378,7 +357,7 @@ impl<'a, 't> Extractor<'a, 't> {
         let ty = receiver.ty;
         let name = self.syntax.text(name_node).to_owned();
         let impl_name = ty.path.last().cloned().unwrap_or_default();
-        let impl_id = self.push_decl(impl_name, ItemKind::Impl, None);
+        let impl_id = self.summary.push_decl(impl_name, ItemKind::Impl, None);
         self.decl_mut(impl_id).impl_target = Some(ty.clone());
         let signature = self.signature_of(
             node,
@@ -387,7 +366,9 @@ impl<'a, 't> Extractor<'a, 't> {
                 ty: Some(ty),
             }),
         );
-        let id = self.push_decl(name.clone(), ItemKind::Function, Some(impl_id));
+        let id = self
+            .summary
+            .push_decl(name.clone(), ItemKind::Function, Some(impl_id));
         let exported = starts_uppercase(&name);
         let decl = self.decl_mut(id);
         decl.is_exported = exported;
@@ -430,7 +411,7 @@ impl<'a, 't> Extractor<'a, 't> {
             .collect();
         for name in names {
             let exported = starts_uppercase(&name);
-            let id = self.push_decl(name, ItemKind::Constant, None);
+            let id = self.summary.push_decl(name, ItemKind::Constant, None);
             let decl = self.decl_mut(id);
             decl.is_exported = exported;
             decl.type_annotation = ty.clone();

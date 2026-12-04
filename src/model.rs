@@ -260,6 +260,16 @@ pub struct File {
     pub test: bool,
     /// Every line of its text, blank and comment lines too.
     pub lines: usize,
+    pub structural_bodies: Vec<(NodeId, StructuralBody)>,
+}
+
+/// A long function body with local names and literal values normalized.
+#[derive(Debug, Clone)]
+pub struct StructuralBody {
+    pub name: String,
+    pub line: u32,
+    pub language: Language,
+    pub normalized: String,
 }
 
 #[derive(Debug)]
@@ -415,6 +425,7 @@ pub mod tests {
                     module: node,
                     test: false,
                     lines: 1,
+                    structural_bodies: Vec::new(),
                 });
             }
             node
@@ -427,6 +438,7 @@ pub mod tests {
                 module,
                 test: false,
                 lines,
+                structural_bodies: Vec::new(),
             });
         }
 
