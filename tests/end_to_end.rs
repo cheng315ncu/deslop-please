@@ -1295,3 +1295,32 @@ fn javascript_and_typescript_fields_are_seen_however_they_are_declared() {
     );
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+#[test]
+fn clock_and_thin_wrapper_coexist_in_cli_and_sarif() {
+    let workspace = workspace("thin_wrapper", None, "clock-and-thin-wrapper");
+    write(
+        &workspace,
+        "tests/clock.rs",
+        "#[test]\nfn waits() { std::thread::sleep(std::time::Duration::from_millis(1)); }\n",
+    );
+    let help = run(&workspace, &["--help"]);
+    for lint in ["time-in-test", "thin-wrapper"] {
+        assert!(help.stdout.contains(lint));
+    }
+    let result = run(&workspace, &["--sarif"]);
+    assert_eq!(result.code, Some(1), "{}", result.stderr);
+    let json: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let rules = json["runs"][0]["tool"]["driver"]["rules"]
+        .as_array()
+        .unwrap();
+    let results = json["runs"][0]["results"].as_array().unwrap();
+    for lint in ["time-in-test", "thin-wrapper"] {
+        assert!(rules.iter().any(|rule| rule["id"] == lint));
+        assert!(results.iter().any(|result| result["ruleId"] == lint));
+    }
+    let allow = workspace.join("both.allow");
+    let allow = allow.to_str().unwrap();
+    assert_eq!(run(&workspace, &["--update-allow", allow]).code, Some(0));
+    assert_eq!(run(&workspace, &["--allow", allow]).code, Some(0));
+}
