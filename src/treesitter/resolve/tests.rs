@@ -77,6 +77,7 @@ fn summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
 
 fn decl(local: u32, name: &str, kind: ItemKind) -> ItemDecl {
     ItemDecl {
+        line: None,
         local_id: LocalDeclId(local),
         scope: ModuleScope::FileRoot,
         name: name.to_owned(),
@@ -96,6 +97,7 @@ fn decl(local: u32, name: &str, kind: ItemKind) -> ItemDecl {
         signature: None,
         making: None,
         body_summary: None,
+        bases: Vec::new(),
     }
 }
 

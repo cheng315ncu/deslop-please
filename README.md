@@ -44,6 +44,8 @@ Pass `--lang` to check one language (`rust`, `typescript`/`ts`/`js`, `go`, `pyth
 deslop-please --lang ts
 ```
 
+`thin-wrapper` reports types such as a facade with four public methods, three of which simply read fields or forward calls.
+
 ### It's not my fault 
 
 Sure, let's just mute them:

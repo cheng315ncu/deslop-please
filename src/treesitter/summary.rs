@@ -125,6 +125,7 @@ pub struct FunctionSig {
 
 #[derive(Debug, Clone)]
 pub struct ItemDecl {
+    pub line: Option<u32>,
     pub local_id: LocalDeclId,
     pub scope: ModuleScope,
     /// Bare name (e.g. `Queue`, `push`, `items`). For `ItemKind::Impl`, may be empty or target name.
@@ -156,6 +157,8 @@ pub struct ItemDecl {
     pub making: Option<Making>,
     /// Body analysis summary for `Function`.
     pub body_summary: Option<FunctionBodySummary>,
+    /// For a class: the classes it extends and the interfaces it implements.
+    pub bases: Vec<TypeExpr>,
 }
 
 /// The return paths of a Go function that might construct a package type.

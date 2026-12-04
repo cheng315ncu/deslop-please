@@ -111,6 +111,7 @@
 (class_declaration body: (class_body [(method_definition) (method_signature) (abstract_method_signature)] @method))
 (abstract_class_declaration body: (class_body [(method_definition) (method_signature) (abstract_method_signature)] @method))
 (class body: (class_body [(method_definition) (method_signature) (abstract_method_signature)] @method))
+(interface_declaration body: (interface_body (method_signature) @method))
 ; Constructor parameter properties: `constructor(private items: Item[])`.
 (required_parameter [(accessibility_modifier) "readonly"]) @param_property
 (optional_parameter [(accessibility_modifier) "readonly"]) @param_property

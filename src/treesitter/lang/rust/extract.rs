@@ -497,6 +497,7 @@ impl Extractor<'_> {
             _ => None,
         };
         ItemDecl {
+            line: Some(self.line(node)),
             local_id: LocalDeclId(0),
             scope: self.scope.module_at(range.start),
             name,
@@ -516,6 +517,7 @@ impl Extractor<'_> {
             signature: None,
             making: None,
             body_summary: None,
+            bases: Vec::new(),
         }
     }
 

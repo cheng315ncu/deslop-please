@@ -206,7 +206,7 @@ fn sarif_output_reports_diagnostics() {
     assert_eq!(run_obj["tool"]["driver"]["name"], TOOL);
     assert_eq!(
         run_obj["tool"]["driver"]["rules"].as_array().unwrap().len(),
-        7
+        8
     );
     assert_eq!(run_obj["results"], serde_json::json!([]));
 
@@ -255,7 +255,10 @@ fn a_leaked_field_leaks_however_it_is_reached_and_not_once_the_type_does_the_wor
     ];
     for variant in ["getters", "let_getters", "pasted", "tuple_getter"] {
         assert_eq!(
-            variant_keys("field_leak", Some(variant)),
+            variant_keys("field_leak", Some(variant))
+                .into_iter()
+                .filter(|key| key.starts_with("field-leak "))
+                .collect::<Vec<_>>(),
             leaked,
             "{variant}"
         );
@@ -265,7 +268,10 @@ fn a_leaked_field_leaks_however_it_is_reached_and_not_once_the_type_does_the_wor
     // work into the type, forward through a field, or only read a value.
     for variant in ["all_pub", "real", "passed_on", "read", "lent_read"] {
         assert_eq!(
-            variant_keys("field_leak", Some(variant)),
+            variant_keys("field_leak", Some(variant))
+                .into_iter()
+                .filter(|key| key.starts_with("field-leak "))
+                .collect::<Vec<_>>(),
             Vec::<String>::new(),
             "{variant}"
         );
@@ -315,7 +321,10 @@ fn lending_getter_bound_to_a_local_and_field_forwarding_to_getter_still_leak() {
     .unwrap();
     // `&Vec<Task>` leaks; plain-data `&[u8]` (on `Vec<u8>`) and `Copy` `&str` field do not.
     assert_eq!(
-        keys(&workspace),
+        keys(&workspace)
+            .into_iter()
+            .filter(|key| key.starts_with("field-leak "))
+            .collect::<Vec<_>>(),
         ["field-leak runqueue::queue::ring::RunQueue::items"]
     );
 
@@ -339,7 +348,10 @@ fn lending_getter_bound_to_a_local_and_field_forwarding_to_getter_still_leak() {
     )
     .unwrap();
     assert_eq!(
-        keys(&workspace),
+        keys(&workspace)
+            .into_iter()
+            .filter(|key| key.starts_with("field-leak "))
+            .collect::<Vec<_>>(),
         ["field-leak runqueue::queue::ring::Inner::items"]
     );
 }
@@ -1152,4 +1164,134 @@ fn outside_a_workspace_or_with_a_missing_language_reports_error() {
         "{}",
         unknown.stderr
     );
+}
+
+#[test]
+fn thin_wrapper_reports_its_declaration_until_fixed() {
+    for (variant, line) in [
+        (None, Some(1)),
+        (Some("unrelated"), Some(2)),
+        (Some("substantive"), None),
+    ] {
+        let directory = workspace("thin_wrapper", variant, "thin_wrapper");
+        let rule = "thin-wrapper";
+        let result = run_without_path(&directory, &["--json", "thin_wrapper_fixture"]);
+        assert!(matches!(result.code, Some(0 | 1)), "{}", result.stderr);
+        let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+        let diagnostics: Vec<_> = report["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|diagnostic| diagnostic["lint"] == rule)
+            .collect();
+        assert_eq!(diagnostics.len(), usize::from(line.is_some()));
+        if let Some(line) = line {
+            assert_eq!(diagnostics[0]["key"], "thin_wrapper_fixture::Panel");
+            assert_eq!(diagnostics[0]["file"], "src/lib.rs");
+            assert_eq!(diagnostics[0]["line"], line);
+        }
+    }
+}
+
+/// The keys that `rule` reports in `family`'s `variant`.
+fn rule_keys(family: &str, variant: &str, rule: &str) -> Vec<String> {
+    let directory = workspace(family, Some(variant), &format!("{family}-{variant}"));
+    let result = run_without_path(&directory, &["--json"]);
+    assert!(matches!(result.code, Some(0 | 1)), "{}", result.stderr);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let mut keys: Vec<String> = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|diagnostic| diagnostic["lint"] == rule)
+        .map(|diagnostic| diagnostic["key"].as_str().unwrap().to_owned())
+        .collect();
+    keys.sort();
+    keys
+}
+
+/// One line for each variant whose `rule` keys differ from the expected ones.
+fn unexpected_keys(family: &str, rule: &str, cases: &[(&str, &[&str])]) -> Vec<String> {
+    cases
+        .iter()
+        .filter_map(|&(variant, expected)| {
+            let found = rule_keys(family, variant, rule);
+            (found != expected)
+                .then(|| format!("{variant}: expected {expected:?}, found {found:?}"))
+        })
+        .collect()
+}
+
+const WRAPPER: &str = "thin-wrapper";
+
+#[test]
+fn methods_that_implement_an_interface_are_not_counted_as_thin() {
+    let wrong = unexpected_keys(
+        "wrapper_shapes",
+        WRAPPER,
+        &[("typescript_implements", &[]), ("python_abc_subclass", &[])],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn static_factories_count_as_constructors_not_methods() {
+    let wrong = unexpected_keys(
+        "wrapper_shapes",
+        WRAPPER,
+        &[
+            ("typescript_static_factory", &[]),
+            ("python_classmethod_factory", &[]),
+        ],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn rust_integration_test_helpers_are_test_code_and_not_thin_wrappers() {
+    let wrong = unexpected_keys(
+        "wrapper_shapes",
+        WRAPPER,
+        &[("integration_test_helper", &[])],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn facades_forwarding_to_standard_collections_are_thin() {
+    let wrong = unexpected_keys(
+        "wrapper_shapes",
+        WRAPPER,
+        &[
+            ("rust_hashmap_facade", &["wrapper_shapes::Registry"]),
+            (
+                "typescript_map_facade",
+                &["wrapper-shapes/web/registry::Registry"],
+            ),
+        ],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn javascript_and_typescript_fields_are_seen_however_they_are_declared() {
+    let wrong = unexpected_keys(
+        "wrapper_shapes",
+        WRAPPER,
+        &[
+            (
+                "javascript_constructor_fields",
+                &["wrapper-shapes/web/account::Account"],
+            ),
+            (
+                "typescript_mutable_field",
+                &["wrapper-shapes/web/facade::Facade"],
+            ),
+            (
+                "typescript_arrow_properties",
+                &["wrapper-shapes/web/account::Account"],
+            ),
+        ],
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

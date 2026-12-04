@@ -264,6 +264,9 @@ pub struct File {
 
 #[derive(Debug)]
 pub struct Item {
+    pub line: Option<u32>,
+    pub test: bool,
+    pub exported: bool,
     /// How its module writes it: `Ready`, `Ready::new`, `<u64 as Display>::fmt`.
     pub name: String,
     /// The module it is written in.
@@ -290,6 +293,14 @@ pub struct Item {
     /// fields can still be reported as leaks, but do not count toward `kept`
     /// in `field-leak`.
     pub may_escape: bool,
+    /// A method whose name a class its type extends, or an interface it
+    /// implements, also declares: its shape is the contract's, not its own.
+    pub overrides: bool,
+    /// A function without `self` that returns its own type, as a factory does.
+    pub constructs: bool,
+    /// A method that only passes its parameters on to a method of one of its
+    /// type's fields, where the workspace does not define the field's type.
+    pub forwards_out: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -437,6 +448,9 @@ pub mod tests {
                 .iter()
                 .position(|file| file.module == owner);
             self.model.items.push(Item {
+                line: None,
+                test: false,
+                exported: false,
                 name: name.into(),
                 owner,
                 module: None,
@@ -447,6 +461,9 @@ pub mod tests {
                 takes_self: false,
                 holds_nothing: false,
                 may_escape: false,
+                overrides: false,
+                constructs: false,
+                forwards_out: false,
             });
             ItemId::new(self.model.items.len() - 1)
         }

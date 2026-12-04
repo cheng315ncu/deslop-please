@@ -21,7 +21,7 @@ use crate::treesitter::query::{CompiledQuery, ScopeIndex, line_count, node_line}
 use crate::treesitter::summary::{
     AccessMode, AccessorCandidate, AccessorFieldOp, CalleeExpr, FileSummary, ForwardingCandidate,
     FunctionBodySummary, FunctionSig, ImportKind, ItemDecl, LocalBinding, LocalDeclId, ModuleScope,
-    ParamDecl, RawImport, RawRef, RawRefKind, ReceiverExpr,
+    ParamDecl, RawImport, RawRef, RawRefKind, ReceiverExpr, TypeExpr,
 };
 
 const QUERIES: &str = include_str!("queries.scm");
@@ -205,6 +205,7 @@ impl<'a, 't> Extractor<'a, 't> {
 
     fn push_decl(
         &mut self,
+        line: Option<u32>,
         name: String,
         kind: ItemKind,
         parent: Option<LocalDeclId>,
@@ -213,6 +214,7 @@ impl<'a, 't> Extractor<'a, 't> {
             u32::try_from(self.summary.decls.len()).expect("fewer than 2^32 declarations"),
         );
         self.summary.decls.push(ItemDecl {
+            line,
             local_id: id,
             scope: ModuleScope::FileRoot,
             name,
@@ -232,6 +234,7 @@ impl<'a, 't> Extractor<'a, 't> {
             signature: None,
             making: None,
             body_summary: None,
+            bases: Vec::new(),
         });
         id
     }
@@ -316,6 +319,15 @@ impl<'a, 't> Extractor<'a, 't> {
         for &node in bucket(m, "method") {
             self.method(node);
         }
+        for &node in bucket(m, "method") {
+            if node
+                .child_by_field_name("name")
+                .is_some_and(|name| self.text(name) == "constructor")
+                && let Some(parent) = self.index.parent_decl_of(&node.byte_range())
+            {
+                self.constructor_fields(node, parent);
+            }
+        }
         for &node in bucket(m, "default_function") {
             self.function(node, true);
         }
@@ -335,14 +347,41 @@ impl<'a, 't> Extractor<'a, 't> {
             return;
         };
         let (exported, default) = self.export_flags(node);
-        let id = self.push_decl(self.syntax.property_name(name), ItemKind::Type, None);
+        let id = self.push_decl(
+            Some(node_line(node)),
+            self.syntax.property_name(name),
+            ItemKind::Type,
+            None,
+        );
+        let bases = self.bases(node);
         let decl = self.decl_mut(id);
         decl.is_exported = exported;
         decl.is_default_export = default;
+        decl.bases = bases;
         self.index.add_holder(node.byte_range(), id);
-        if class || variant_owner {
+        if class || variant_owner || node.kind() == "interface_declaration" {
             self.index.add_parent(node.byte_range(), id);
         }
+    }
+
+    /// The classes and interfaces a class extends or implements, and those an
+    /// interface extends.
+    fn bases(&self, node: Node) -> Vec<TypeExpr> {
+        named_children(node)
+            .into_iter()
+            .filter(|child| matches!(child.kind(), "class_heritage" | "extends_type_clause"))
+            .flat_map(|child| {
+                if child.kind() == "class_heritage" {
+                    named_children(child)
+                        .into_iter()
+                        .flat_map(named_children)
+                        .collect()
+                } else {
+                    named_children(child)
+                }
+            })
+            .filter_map(|base| self.syntax.type_expression(base))
+            .collect()
     }
 
     fn default_class(&mut self, node: Node) {
@@ -351,13 +390,16 @@ impl<'a, 't> Extractor<'a, 't> {
             .map(|n| self.syntax.property_name(n))
             .filter(|n| !n.is_empty());
         let id = self.push_decl(
+            Some(node_line(node)),
             name.unwrap_or_else(|| "default".to_owned()),
             ItemKind::Type,
             None,
         );
+        let bases = self.bases(node);
         let decl = self.decl_mut(id);
         decl.is_exported = true;
         decl.is_default_export = true;
+        decl.bases = bases;
         self.index.add_holder(node.byte_range(), id);
         self.index.add_parent(node.byte_range(), id);
     }
@@ -373,27 +415,116 @@ impl<'a, 't> Extractor<'a, 't> {
             Some(self.syntax.property_name(node))
         };
         if let Some(name) = name {
-            self.push_decl(name, ItemKind::Variant, Some(parent));
+            self.push_decl(Some(node_line(node)), name, ItemKind::Variant, Some(parent));
         }
     }
 
-    fn field(&mut self, node: Node) {
+    fn field(&mut self, node: Node<'t>) {
         let Some(parent) = self.index.parent_decl_of(&node.byte_range()) else {
             return;
         };
         let Some(name) = node.child_by_field_name("name") else {
             return;
         };
+        if let Some(value) = node.child_by_field_name("value")
+            && matches!(value.kind(), "arrow_function" | "function_expression")
+        {
+            self.function_field(node, name, value, parent);
+            return;
+        }
         let ty = node
             .child_by_field_name("type")
-            .and_then(|t| self.syntax.type_expression(t));
+            .and_then(|t| self.syntax.type_expression(t))
+            .or_else(|| {
+                let value = node.child_by_field_name("value")?;
+                if value.kind() != "new_expression" {
+                    return None;
+                }
+                self.syntax
+                    .type_expression(value.child_by_field_name("constructor")?)
+            });
         let id = self.push_decl(
+            Some(node_line(node)),
             self.syntax.property_name(name),
             ItemKind::Field,
             Some(parent),
         );
         self.decl_mut(id).type_annotation = ty;
         self.index.add_holder(node.byte_range(), id);
+    }
+
+    /// A field holding a function, as `get = () => this.items`: a method.
+    fn function_field(&mut self, node: Node<'t>, name: Node, value: Node<'t>, parent: LocalDeclId) {
+        let is_static = has_token(node, "static");
+        let visible = name.kind() != "private_property_identifier"
+            && !named_children(node).into_iter().any(|child| {
+                child.kind() == "accessibility_modifier" && self.text(child) != "public"
+            });
+        let signature = self.signature_of(value);
+        let id = self.push_decl(
+            Some(node_line(node)),
+            self.syntax.property_name(name),
+            ItemKind::Function,
+            Some(parent),
+        );
+        let decl = self.decl_mut(id);
+        decl.is_exported = visible;
+        decl.takes_self = !is_static;
+        decl.signature = Some(signature);
+        self.methods.insert(
+            id,
+            MethodFlags {
+                is_static,
+                getter: false,
+                setter: false,
+            },
+        );
+        self.index.add_holder(node.byte_range(), id);
+        if let Some(body) = value.child_by_field_name("body") {
+            self.add_body(id, body);
+        }
+    }
+
+    /// Fields a constructor creates by assigning `this.name`, as JavaScript
+    /// declares them, unless the class declares them already.
+    fn constructor_fields(&mut self, node: Node, parent: LocalDeclId) {
+        let Some(body) = node.child_by_field_name("body") else {
+            return;
+        };
+        let mut todo = vec![body];
+        while let Some(current) = todo.pop() {
+            if matches!(
+                current.kind(),
+                "function_expression" | "function_declaration" | "class" | "class_declaration"
+            ) {
+                continue;
+            }
+            if current.kind() == "assignment_expression"
+                && let Some(left) = current.child_by_field_name("left")
+                && left.kind() == "member_expression"
+                && left
+                    .child_by_field_name("object")
+                    .is_some_and(|object| object.kind() == "this")
+                && let Some(property) = left.child_by_field_name("property")
+                && property.kind() == "property_identifier"
+            {
+                let name = self.text(property).to_owned();
+                let declared = self.summary.decls.iter().any(|decl| {
+                    decl.parent_decl == Some(parent)
+                        && decl.name == name
+                        && matches!(decl.kind, ItemKind::Field | ItemKind::Function)
+                });
+                if !declared {
+                    self.push_decl(
+                        Some(node_line(current)),
+                        name,
+                        ItemKind::Field,
+                        Some(parent),
+                    );
+                }
+            }
+            todo.extend(named_children(current));
+        }
     }
 
     fn param_property(&mut self, node: Node) {
@@ -409,7 +540,12 @@ impl<'a, 't> Extractor<'a, 't> {
         let ty = node
             .child_by_field_name("type")
             .and_then(|t| self.syntax.type_expression(t));
-        let id = self.push_decl(self.text(pattern).to_owned(), ItemKind::Field, Some(parent));
+        let id = self.push_decl(
+            Some(node_line(node)),
+            self.text(pattern).to_owned(),
+            ItemKind::Field,
+            Some(parent),
+        );
         self.decl_mut(id).type_annotation = ty;
         self.index.add_holder(node.byte_range(), id);
     }
@@ -427,12 +563,20 @@ impl<'a, 't> Extractor<'a, 't> {
             setter: has_token(node, "set"),
         };
         let signature = self.signature_of(node);
+        let name_text = self.syntax.property_name(name);
+        let visible = name_text != "constructor"
+            && name.kind() != "private_property_identifier"
+            && !named_children(node).into_iter().any(|child| {
+                child.kind() == "accessibility_modifier" && self.text(child) != "public"
+            });
         let id = self.push_decl(
-            self.syntax.property_name(name),
+            Some(node_line(node)),
+            name_text,
             ItemKind::Function,
             Some(parent),
         );
         let decl = self.decl_mut(id);
+        decl.is_exported = visible;
         decl.takes_self = !flags.is_static;
         decl.signature = Some(signature);
         self.methods.insert(id, flags);
@@ -457,7 +601,7 @@ impl<'a, 't> Extractor<'a, 't> {
         }
         let (exported, exported_default) = self.export_flags(node);
         let signature = self.signature_of(node);
-        let id = self.push_decl(name, ItemKind::Function, None);
+        let id = self.push_decl(Some(node_line(node)), name, ItemKind::Function, None);
         let decl = self.decl_mut(id);
         decl.is_exported = exported || default;
         decl.is_default_export = exported_default || default;
@@ -488,6 +632,7 @@ impl<'a, 't> Extractor<'a, 't> {
                     if name_node.kind() == "identifier" {
                         let signature = self.signature_of(value);
                         let id = self.push_decl(
+                            Some(node_line(node)),
                             self.text(name_node).to_owned(),
                             ItemKind::Function,
                             None,
@@ -508,7 +653,7 @@ impl<'a, 't> Extractor<'a, 't> {
                 .child_by_field_name("type")
                 .and_then(|t| self.syntax.type_expression(t));
             for name in self.syntax.binding_names(name_node) {
-                let id = self.push_decl(name, ItemKind::Constant, None);
+                let id = self.push_decl(Some(node_line(node)), name, ItemKind::Constant, None);
                 let decl = self.decl_mut(id);
                 decl.is_exported = exported;
                 decl.is_default_export = default;
