@@ -206,8 +206,20 @@ fn sarif_output_reports_diagnostics() {
     assert_eq!(run_obj["tool"]["driver"]["name"], TOOL);
     assert_eq!(
         run_obj["tool"]["driver"]["rules"].as_array().unwrap().len(),
-        7
+        8
     );
+
+    let rules = run_obj["tool"]["driver"]["rules"].as_array().unwrap();
+    for id in [
+        "module-cycle",
+        "tangle",
+        "field-leak",
+        "shallow-module",
+        "wide-directory",
+        "long-file",
+    ] {
+        assert!(rules.iter().any(|rule| rule["id"] == id));
+    }
     assert_eq!(run_obj["results"], serde_json::json!([]));
 
     let leak_workspace = workspace("field_leak", None, "sarif-field-leak");
@@ -1152,4 +1164,188 @@ fn outside_a_workspace_or_with_a_missing_language_reports_error() {
         "{}",
         unknown.stderr
     );
+}
+
+#[test]
+fn boolean_trap_tracks_the_signature_in_scope_and_keeps_the_key_after_unrelated_edits() {
+    let base = workspace("boolean_trap", None, "boolean-trap");
+    let scope = "boolean_test::nested";
+    let key = "boolean_test::nested::configure";
+    let report = run_without_path(&base, &["--json", scope]);
+    assert_eq!(report.code, Some(1));
+    let json: serde_json::Value = serde_json::from_str(&report.stdout).unwrap();
+    assert_eq!(json["count"], 1);
+    let diagnostic = &json["diagnostics"][0];
+    assert_eq!(diagnostic["lint"], "boolean-trap");
+    assert_eq!(diagnostic["key"], key);
+    assert_eq!(diagnostic["file"], "src/lib.rs");
+    assert_eq!(diagnostic["line"], 2);
+    assert_eq!(diagnostic["notes"][0], "arity=3");
+
+    let sarif = run(&base, &["--sarif", scope]);
+    let json: serde_json::Value = serde_json::from_str(&sarif.stdout).unwrap();
+    assert_eq!(json["runs"][0]["results"][0]["ruleId"], "boolean-trap");
+
+    let allow = base.join("allow");
+    assert_eq!(
+        run(&base, &["--update-allow", allow.to_str().unwrap()]).code,
+        Some(0)
+    );
+    let unrelated = workspace("boolean_trap", Some("unrelated"), "boolean-trap-unrelated");
+    let allowed = run(&unrelated, &["--json", "--allow", allow.to_str().unwrap()]);
+    assert_eq!(allowed.code, Some(0));
+    let json: serde_json::Value = serde_json::from_str(&allowed.stdout).unwrap();
+    assert_eq!(json["fixed_allowed"], 0);
+
+    let fixed = workspace("boolean_trap", Some("fixed"), "boolean-trap-fixed");
+    let fixed = run(&fixed, &["--json", "--allow", allow.to_str().unwrap()]);
+    assert_eq!(fixed.code, Some(0));
+    let json: serde_json::Value = serde_json::from_str(&fixed.stdout).unwrap();
+    assert_eq!(json["fixed_allowed"], 1);
+}
+
+/// The boolean-trap diagnostics of a `--json` run in `workspace`.
+fn boolean_traps(workspace: &Path, arguments: &[&str]) -> (Option<i32>, Vec<serde_json::Value>) {
+    let mut arguments = arguments.to_vec();
+    arguments.push("--json");
+    let report = run_without_path(workspace, &arguments);
+    let json: serde_json::Value = serde_json::from_str(&report.stdout).unwrap();
+    let diagnostics = json["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|diagnostic| diagnostic["lint"] == "boolean-trap")
+        .cloned()
+        .collect();
+    (report.code, diagnostics)
+}
+
+#[test]
+fn a_new_boolean_trap_with_the_name_of_an_allowed_one_still_fails() {
+    let cases = [
+        ("boolean_trap_keys", "trait_default"),
+        ("boolean_trap_typescript", "second_object"),
+    ];
+    let mut outcomes = Vec::new();
+    for (family, variant) in cases {
+        let base = workspace(family, None, &format!("{family}-allowed"));
+        let allow = base.join("allow");
+        assert_eq!(
+            run(&base, &["--update-allow", allow.to_str().unwrap()]).code,
+            Some(0)
+        );
+        let added = workspace(family, Some(variant), &format!("{family}-{variant}"));
+        let (code, diagnostics) = boolean_traps(&added, &["--allow", allow.to_str().unwrap()]);
+        outcomes.push((family, variant, code, diagnostics.len()));
+    }
+    // Each variant adds one signature whose name an allowed one already has.
+    let expected: Vec<_> = cases
+        .iter()
+        .map(|&(family, variant)| (family, variant, Some(1), 1))
+        .collect();
+    assert_eq!(
+        outcomes, expected,
+        "an added signature is hidden by an allowed key"
+    );
+}
+
+#[test]
+fn boolean_trap_keys_name_the_enclosing_class_or_object() {
+    let base = workspace(
+        "boolean_trap_typescript",
+        None,
+        "boolean-trap-typescript-keys",
+    );
+    let (code, diagnostics) = boolean_traps(&base, &[]);
+    assert_eq!(code, Some(1));
+    let mut keys: Vec<&str> = diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic["key"].as_str().unwrap())
+        .collect();
+    let lines: Vec<u64> = diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic["line"].as_u64().unwrap())
+        .collect();
+    assert!(lines.contains(&1) && lines.contains(&6) && lines.contains(&12));
+    keys.sort();
+    let all = keys.len();
+    keys.dedup();
+    assert_eq!(
+        keys.len(),
+        all,
+        "the free function and the methods share a key"
+    );
+}
+
+#[test]
+fn a_typescript_class_field_arrow_function_with_three_flags_is_reported() {
+    let base = workspace(
+        "boolean_trap_typescript",
+        None,
+        "boolean-trap-typescript-field",
+    );
+    let (_, diagnostics) = boolean_traps(&base, &[]);
+    let fields: Vec<&serde_json::Value> = diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic["line"] == 18 || diagnostic["line"] == 19)
+        .collect();
+    assert_eq!(fields.len(), 1, "{diagnostics:?}");
+    assert_eq!(fields[0]["line"], 18);
+    assert_eq!(fields[0]["file"], "src/flags.ts");
+    assert_eq!(fields[0]["notes"][0], "arity=3");
+}
+
+#[test]
+fn a_trait_method_with_three_flags_is_reported_once_at_its_declaration() {
+    let base = workspace("boolean_trap_traits", None, "boolean-trap-traits");
+    let (code, diagnostics) = boolean_traps(&base, &[]);
+    assert_eq!(code, Some(1));
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    let diagnostic = &diagnostics[0];
+    assert_eq!(diagnostic["key"], "boolean_traits::Policy::decide");
+    assert_eq!(diagnostic["file"], "src/lib.rs");
+    assert_eq!(diagnostic["line"], 2);
+    assert_eq!(diagnostic["notes"][0], "arity=3");
+}
+
+#[test]
+fn a_comment_in_a_python_parameter_list_does_not_count_self() {
+    let base = workspace("boolean_trap_python", None, "boolean-trap-python");
+    let (code, diagnostics) = boolean_traps(&base, &[]);
+    assert_eq!(code, Some(1));
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    let diagnostic = &diagnostics[0];
+    assert_eq!(diagnostic["key"], "app.report::Report::eight");
+    assert_eq!(diagnostic["file"], "app/report.py");
+    assert_eq!(diagnostic["line"], 7);
+    assert_eq!(diagnostic["notes"][0], "arity=8");
+}
+
+#[test]
+fn clock_and_boolean_trap_coexist_in_cli_and_sarif() {
+    let workspace = workspace("boolean_trap", None, "clock-and-boolean-trap");
+    write(
+        &workspace,
+        "tests/clock.rs",
+        "#[test]\nfn waits() { std::thread::sleep(std::time::Duration::from_millis(1)); }\n",
+    );
+    let help = run(&workspace, &["--help"]);
+    for lint in ["time-in-test", "boolean-trap"] {
+        assert!(help.stdout.contains(lint));
+    }
+    let result = run(&workspace, &["--sarif"]);
+    assert_eq!(result.code, Some(1), "{}", result.stderr);
+    let json: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let rules = json["runs"][0]["tool"]["driver"]["rules"]
+        .as_array()
+        .unwrap();
+    let results = json["runs"][0]["results"].as_array().unwrap();
+    for lint in ["time-in-test", "boolean-trap"] {
+        assert!(rules.iter().any(|rule| rule["id"] == lint));
+        assert!(results.iter().any(|result| result["ruleId"] == lint));
+    }
+    let allow = workspace.join("both.allow");
+    let allow = allow.to_str().unwrap();
+    assert_eq!(run(&workspace, &["--update-allow", allow]).code, Some(0));
+    assert_eq!(run(&workspace, &["--allow", allow]).code, Some(0));
 }

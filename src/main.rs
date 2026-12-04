@@ -60,8 +60,7 @@ usage: {TOOL} [crate_or_mod] [--allow <path>] [--update-allow <path>]
        [--json | --sarif]
 
 Runs the lints (module-cycle, tangle, field-leak, shallow-module,
-wide-directory, long-file, time-in-test) on the Rust, TypeScript/JavaScript,
-Go and Python workspace.
+wide-directory, long-file, time-in-test, boolean-trap) on the Rust, TypeScript/JavaScript,
 
 options:
   <crate_or_mod>               check only one crate, package, or module

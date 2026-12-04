@@ -260,6 +260,16 @@ pub struct File {
     pub test: bool,
     /// Every line of its text, blank and comment lines too.
     pub lines: usize,
+    pub boolean_signatures: Vec<(NodeId, BooleanSignature)>,
+}
+
+/// Facts about a function's callable signature.
+#[derive(Debug, Clone)]
+pub struct BooleanSignature {
+    pub name: String,
+    pub line: u32,
+    pub arity: usize,
+    pub booleans: usize,
 }
 
 #[derive(Debug)]
@@ -415,6 +425,7 @@ pub mod tests {
                     module: node,
                     test: false,
                     lines: 1,
+                    boolean_signatures: Vec::new(),
                 });
             }
             node
@@ -427,6 +438,7 @@ pub mod tests {
                 module,
                 test: false,
                 lines,
+                boolean_signatures: Vec::new(),
             });
         }
 

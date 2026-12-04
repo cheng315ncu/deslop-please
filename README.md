@@ -94,6 +94,12 @@ A test that sleeps or reads the clock is guessing at a timing the interface does
 
 ![time-in-test: before, the test drains starts its work and sleeps 100 ms, hoping the work is done; after, it joins the thread the work runs on and waits exactly as long as the work takes](docs/time-in-test.svg)
 
+### boolean-trap
+
+A signature with three or more positional booleans or eight or more parameters
+is hard to read at the call site. Give related flags names in an options type,
+for example `export(path, ExportOptions { overwrite: true, ..Default::default() })`.
+
 ## License
 
 MIT

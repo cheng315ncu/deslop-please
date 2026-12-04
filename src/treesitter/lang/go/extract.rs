@@ -61,6 +61,7 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         imports: Vec::new(),
         export_aliases: Vec::new(),
         decls: Vec::new(),
+        boolean_signatures: Vec::new(),
         refs: Vec::new(),
     }
 }
@@ -142,6 +143,11 @@ pub(super) fn summarize(file: &DiscoveredFile, source: &str) -> FileSummary {
         ..
     } = extractor;
     refs.sort_by_key(|(offset, _)| *offset);
+    summary.boolean_signatures =
+        crate::treesitter::lang::boolean_trap::collect(tree.root_node(), source, file.language)
+            .into_iter()
+            .map(|(_, fact)| (ModuleScope::FileRoot, fact))
+            .collect();
     summary.refs = refs.into_iter().map(|(_, reference)| reference).collect();
     summary
 }
