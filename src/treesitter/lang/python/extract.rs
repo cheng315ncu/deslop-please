@@ -79,6 +79,8 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         is_test: file.is_test,
         lines,
         inline_modules: Vec::new(),
+        rust_public_modules: Vec::new(),
+        rust_public_imports: Vec::new(),
         imports: Vec::new(),
         export_aliases: Vec::new(),
         decls: Vec::new(),

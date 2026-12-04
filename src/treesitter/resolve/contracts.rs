@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::model::{ItemId, ItemKind, Language, NodeId};
+use crate::model::{ItemId, ItemKind, Language};
 use crate::treesitter::summary::{ContractKind, FileSummary, ItemDecl, TypeExpr};
 
 use super::Resolver;
@@ -40,9 +40,7 @@ impl Resolver {
                         let facts = types.entry(item).or_default();
                         facts.kind = decl.contract;
                         facts.public = match summary.language {
-                            Language::Rust => {
-                                decl.contract_public || self.reexported(item, resolved.owner)
-                            }
+                            Language::Rust => self.rust_public_items.contains(&item),
                             Language::Python => decl.contract_public,
                             _ => decl.is_exported,
                         };
@@ -169,13 +167,6 @@ impl Resolver {
                 Some((contract, implementations.len()))
             })
             .collect()
-    }
-
-    /// Whether a module other than `owner` re-exports `item`.
-    fn reexported(&self, item: ItemId, owner: NodeId) -> bool {
-        self.module_exports
-            .iter()
-            .any(|(&module, exports)| module != owner && exports.values().any(|&id| id == item))
     }
 }
 

@@ -42,6 +42,9 @@ pub struct FileSummary {
     pub is_test: bool,
     pub lines: usize,
     pub inline_modules: Vec<InlineModuleDecl>,
+    /// Unrestricted Rust module declarations and use items.
+    pub rust_public_modules: Vec<(ModuleScope, String)>,
+    pub rust_public_imports: Vec<usize>,
     pub imports: Vec<RawImport>,
     /// Local declarations exported under another name: `(local_name, exported_name)`.
     pub export_aliases: Vec<(String, String)>,

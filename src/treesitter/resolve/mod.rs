@@ -58,6 +58,7 @@ struct Resolver {
     local_exports: HashMap<NodeId, HashMap<String, ItemId>>,
     /// Exported items of every module once re-exports reach a fixpoint.
     module_exports: HashMap<NodeId, HashMap<String, ItemId>>,
+    rust_public_items: HashSet<ItemId>,
     /// The default export of every module.
     module_default: HashMap<NodeId, ItemId>,
     /// Names a module imports or re-exports, by the name code uses for them.
@@ -155,6 +156,7 @@ impl Resolver {
             module_decls: HashMap::new(),
             local_exports: HashMap::new(),
             module_exports: HashMap::new(),
+            rust_public_items: HashSet::new(),
             module_default: HashMap::new(),
             module_imports: HashMap::new(),
             module_namespaces: HashMap::new(),

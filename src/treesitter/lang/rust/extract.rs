@@ -68,6 +68,8 @@ pub(crate) fn extract(
         is_test: file.is_test,
         lines: line_count(source),
         inline_modules: Vec::new(),
+        rust_public_modules: Vec::new(),
+        rust_public_imports: Vec::new(),
         imports: Vec::new(),
         export_aliases: Vec::new(),
         decls: Vec::new(),
@@ -402,11 +404,16 @@ impl Extractor<'_> {
                 self.scope.add_skipped_span(node.byte_range());
                 continue;
             }
-            let (Some(body), Some(name)) = (
-                node.child_by_field_name("body"),
-                node.child_by_field_name("name"),
-            ) else {
-                // An external "mod foo;" is discovered from the filesystem.
+            let Some(name) = node.child_by_field_name("name") else {
+                continue;
+            };
+            let parent = place(&placed, node.byte_range()).unwrap_or(ModuleScope::FileRoot);
+            if self.unrestricted_public(node) {
+                self.summary
+                    .rust_public_modules
+                    .push((parent, self.text(name).to_owned()));
+            }
+            let Some(body) = node.child_by_field_name("body") else {
                 continue;
             };
             let inner_attrs = cfg::inner_attributes_of(body, self.source.as_bytes());
@@ -418,7 +425,6 @@ impl Extractor<'_> {
             let is_test = self.scope.is_test_at(node.start_byte())
                 || self.test_context(node, Some(&name))
                 || cfg::marks_test(&inner_attrs, &self.context);
-            let parent = place(&placed, node.byte_range()).unwrap_or(ModuleScope::FileRoot);
             let local =
                 LocalModId(u32::try_from(self.summary.inline_modules.len()).expect("module ids"));
             self.summary.inline_modules.push(InlineModuleDecl {
@@ -469,7 +475,7 @@ impl Extractor<'_> {
             let mut function = None;
             if node.kind() == "trait_item" {
                 item.contract = Some(ContractKind::Nominal);
-                item.contract_public = self.publicly_reachable(node);
+                item.contract_public = self.unrestricted_public(node);
             }
             match kind {
                 DeclKind::Function => {
@@ -530,21 +536,11 @@ impl Extractor<'_> {
         functions
     }
 
-    /// Whether an item is `pub` and so is every inline module around it.
-    fn publicly_reachable(&self, node: Node<'_>) -> bool {
-        let public = |node: Node<'_>| {
-            let mut cursor = node.walk();
-            node.named_children(&mut cursor)
-                .any(|child| child.kind() == "visibility_modifier" && self.text(child) == "pub")
-        };
-        let mut ancestor = node.parent();
-        while let Some(module) = ancestor {
-            if module.kind() == "mod_item" && !public(module) {
-                return false;
-            }
-            ancestor = module.parent();
-        }
-        public(node)
+    /// Whether the visibility is unrestricted `pub`.
+    fn unrestricted_public(&self, node: Node<'_>) -> bool {
+        let mut cursor = node.walk();
+        node.named_children(&mut cursor)
+            .any(|child| child.kind() == "visibility_modifier" && self.text(child) == "pub")
     }
 
     /// Trait impls written in a `macro_rules!` template, as `impl` items: one
@@ -795,7 +791,13 @@ impl Extractor<'_> {
             };
             let scope = self.scope.module_at(at);
             let reexport = self.is_exported(node);
+            let start = self.summary.imports.len();
             self.flatten_use(argument, Vec::new(), scope, reexport);
+            if self.unrestricted_public(node) {
+                self.summary
+                    .rust_public_imports
+                    .extend(start..self.summary.imports.len());
+            }
         }
     }
 

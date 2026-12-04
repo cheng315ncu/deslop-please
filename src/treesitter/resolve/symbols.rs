@@ -7,7 +7,7 @@
 //! to a fixpoint so a chain of `pub use ...` always points at the original
 //! defining item.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::model::{File, FileId, Item, ItemId, ItemKind, NodeId, NodeKind};
 use crate::treesitter::lang::{LanguageFrontend, ResolvedImport, WorkspaceLayout};
@@ -29,6 +29,7 @@ struct ImportEdge {
     target: NodeId,
     binding: Binding,
     reexport: bool,
+    rust_public: bool,
     /// The import names a default-exported item; none in Rust.
     default: bool,
 }
@@ -171,7 +172,7 @@ impl Resolver {
             else {
                 continue;
             };
-            for import in &summary.imports {
+            for (import_index, import) in summary.imports.iter().enumerate() {
                 let from = self.files[index]
                     .scopes
                     .get(&import.scope)
@@ -231,12 +232,125 @@ impl Resolver {
                     target: module,
                     binding,
                     reexport: import.is_reexport,
+                    rust_public: summary.language == crate::model::Language::Rust
+                        && summary.rust_public_imports.contains(&import_index),
                     default: is_default,
                 });
             }
         }
         self.resolve_reexports(&edges);
         self.bind_imports(&edges);
+        self.resolve_rust_public_items(summaries, &edges);
+    }
+
+    /// Follow only unrestricted Rust exports from each crate root. This leaves
+    /// the general-purpose name resolver and its visibility rules unchanged.
+    fn resolve_rust_public_items(&mut self, summaries: &[FileSummary], edges: &[ImportEdge]) {
+        let mut exports: HashMap<NodeId, HashMap<String, ItemId>> = HashMap::new();
+        let mut public_declarations = HashSet::new();
+        for (index, summary) in summaries.iter().enumerate() {
+            if summary.language != crate::model::Language::Rust {
+                continue;
+            }
+            for (scope, name) in &summary.rust_public_modules {
+                let owner = self.scope_of(index, scope);
+                if let Some(&item) = self.module_decls.get(&owner).and_then(|v| v.get(name)) {
+                    public_declarations.insert(item);
+                    exports.entry(owner).or_default().insert(name.clone(), item);
+                }
+            }
+            for decl in &summary.decls {
+                if !decl.contract_public || decl.parent_decl.is_some() {
+                    continue;
+                }
+                if let Some(item) = self.item_of(index, decl.local_id) {
+                    public_declarations.insert(item);
+                    exports
+                        .entry(self.items[item.index()].owner)
+                        .or_default()
+                        .insert(decl.name.clone(), item);
+                }
+            }
+        }
+        // Re-export chains and globs can cross private modules and can cycle.
+        loop {
+            let before = exports.clone();
+            for edge in edges.iter().filter(|edge| edge.rust_public) {
+                match &edge.binding {
+                    Binding::Named { name, alias } => {
+                        let item = before
+                            .get(&edge.target)
+                            .and_then(|items| items.get(name))
+                            .copied()
+                            .or_else(|| {
+                                self.exported_item(edge.target, name, false)
+                                    .filter(|item| public_declarations.contains(item))
+                            });
+                        if let Some(item) = item {
+                            exports
+                                .entry(edge.from)
+                                .or_default()
+                                .insert(alias.clone().unwrap_or_else(|| name.clone()), item);
+                        }
+                    }
+                    Binding::Namespace { alias } => {
+                        if let Some(&item) = self.module_items.get(&edge.target)
+                            && public_declarations.contains(&item)
+                        {
+                            exports
+                                .entry(edge.from)
+                                .or_default()
+                                .insert(alias.clone(), item);
+                        }
+                    }
+                    Binding::Glob => {
+                        if let Some(items) = before.get(&edge.target) {
+                            for (name, &item) in items {
+                                exports
+                                    .entry(edge.from)
+                                    .or_default()
+                                    .entry(name.clone())
+                                    .or_insert(item);
+                            }
+                        }
+                    }
+                    Binding::Default { .. } => {}
+                }
+            }
+            if before == exports {
+                break;
+            }
+        }
+        let mut todo = Vec::new();
+        for (index, summary) in summaries.iter().enumerate() {
+            if summary.language != crate::model::Language::Rust {
+                continue;
+            }
+            let mut node = self.files[index].entry.module;
+            while self.tree.node(node).kind != NodeKind::Package {
+                let Some(parent) = self.tree.parent(node) else {
+                    break;
+                };
+                node = parent;
+            }
+            if self.tree.node(node).kind == NodeKind::Package {
+                todo.push(node);
+            }
+        }
+        let mut visited = HashSet::new();
+        while let Some(module) = todo.pop() {
+            if !visited.insert(module) {
+                continue;
+            }
+            if let Some(items) = exports.get(&module) {
+                for &item in items.values() {
+                    self.rust_public_items.insert(item);
+                    if let Some(child) = self.items[item.index()].module {
+                        todo.push(child);
+                    }
+                }
+            }
+        }
     }
 
     /// Re-export names transparently to the original defining item, bounded so

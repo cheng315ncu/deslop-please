@@ -206,7 +206,7 @@ fn sarif_output_reports_diagnostics() {
     assert_eq!(run_obj["tool"]["driver"]["name"], TOOL);
     assert_eq!(
         run_obj["tool"]["driver"]["rules"].as_array().unwrap().len(),
-        7
+        8
     );
     assert_eq!(run_obj["results"], serde_json::json!([]));
 
@@ -1344,4 +1344,30 @@ fn internal_contracts_with_one_implementation_are_reported_however_declared() {
         ],
     );
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn rust_contract_visibility_follows_public_modules_and_reexports() {
+    let directory = workspace("rust_contract_visibility", None, "rust-contract-visibility");
+    let result = run_without_path(&directory, &["--json"]);
+    assert!(matches!(result.code, Some(0 | 1)), "{}", result.stderr);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let mut keys: Vec<_> = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|diagnostic| diagnostic["lint"] == "speculative-abstraction")
+        .map(|diagnostic| diagnostic["key"].as_str().unwrap())
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "rust_contract_visibility::hidden::ParentRestricted",
+            "rust_contract_visibility::hidden::Restricted",
+            "rust_contract_visibility::hidden::SeparateInternal",
+            "rust_contract_visibility::hidden::inner::private_nested::NestedInternal",
+            "rust_contract_visibility::inline_hidden::InlineInternal",
+        ]
+    );
 }
