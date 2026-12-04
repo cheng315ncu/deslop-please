@@ -15,6 +15,7 @@ mod leaks;
 mod pass_through_chain;
 mod parrot_comment;
 mod shallow;
+mod silent_fallback;
 mod tangles;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -45,6 +46,7 @@ pub enum Lint {
     HollowTest,
     JunkDrawer,
     ParrotComment,
+    SilentFallback,
 }
 
 impl Lint {
@@ -63,6 +65,7 @@ impl Lint {
             Lint::HollowTest => "hollow-test",
             Lint::JunkDrawer => "junk-drawer",
             Lint::ParrotComment => "parrot-comment",
+            Lint::SilentFallback => "silent-fallback",
         }
     }
 
@@ -81,6 +84,7 @@ impl Lint {
             "hollow-test" => Some(Lint::HollowTest),
             "junk-drawer" => Some(Lint::JunkDrawer),
             "parrot-comment" => Some(Lint::ParrotComment),
+            "silent-fallback" => Some(Lint::SilentFallback),
             _ => None,
         }
     }
@@ -171,6 +175,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(hollow_test::check(model, scope));
     diagnostics.extend(junk_drawer::check(model, &graph, scope));
     diagnostics.extend(parrot_comment::check(model, scope));
+    diagnostics.extend(silent_fallback::check(model, scope));
     diagnostics.sort_by(|a, b| (a.lint, &a.key, &a.location).cmp(&(b.lint, &b.key, &b.location)));
     diagnostics
 }

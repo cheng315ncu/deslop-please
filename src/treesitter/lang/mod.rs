@@ -6,6 +6,7 @@ mod hollow_test;
 mod parrot_comment;
 pub mod python;
 pub mod rust;
+mod silent_fallback;
 pub mod typescript;
 
 use std::collections::{HashMap, HashSet};

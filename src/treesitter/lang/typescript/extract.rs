@@ -64,6 +64,7 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         parrot_comments: Vec::new(),
         refs: Vec::new(),
         hollow_tests: Default::default(),
+        silent_fallback_sites: Vec::new(),
     }
 }
 
@@ -154,6 +155,15 @@ pub(super) fn summarize(file: &DiscoveredFile, source: &str) -> FileSummary {
     ex.references_and_facts(&matches);
     ex.finish_bodies();
     ex.summary.hollow_tests = crate::treesitter::lang::hollow_test::scan(
+        tree.root_node(),
+        source,
+        ex.summary.language,
+        ex.summary.is_test,
+        &ex.index,
+        0,
+        0,
+    );
+    ex.summary.silent_fallback_sites = crate::treesitter::lang::silent_fallback::scan(
         tree.root_node(),
         source,
         ex.summary.language,

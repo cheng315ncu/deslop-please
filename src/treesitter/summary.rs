@@ -52,6 +52,7 @@ pub struct FileSummary {
     pub parrot_comments: Vec<(ModuleScope, crate::model::ParrotComment)>,
     pub refs: Vec<RawRef>,
     pub hollow_tests: HollowTests,
+    pub silent_fallback_sites: Vec<(ModuleScope, crate::model::CodeSite)>,
 }
 
 /// What the `hollow-test` scan of one file found.

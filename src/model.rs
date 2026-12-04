@@ -264,6 +264,7 @@ pub struct Model {
     /// Every call in test code that waits on the real clock or reads it.
     pub clock_uses: Vec<ClockUse>,
     pub hollow_test_sites: Vec<(FileId, NodeId, CodeSite)>,
+    pub silent_fallback_sites: Vec<(FileId, NodeId, CodeSite)>,
 }
 
 #[derive(Debug, Clone)]

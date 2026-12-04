@@ -119,6 +119,10 @@ Adjacent comments such as `// Increment retry count.` above
 `retry_count += increment;` repeat what readers can already see. Use a
 comment to explain why the scheduler needs that retry.
 
+### silent-fallback
+
+A broad error path substitutes a default and hides the failure. For example, `text.parse::<u32>().ok().unwrap_or(0)` makes invalid input indistinguishable from a valid zero. Return the parse error or handle the specific failure that makes a default appropriate.
+
 ## License
 
 MIT

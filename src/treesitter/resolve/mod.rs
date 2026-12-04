@@ -160,8 +160,23 @@ impl Resolver {
                     }),
             );
         }
+        let mut silent_fallback_sites = Vec::new();
+        for (index, summary) in summaries.into_iter().enumerate() {
+            let file = &resolver.files[index];
+            silent_fallback_sites.extend(summary.silent_fallback_sites.into_iter().map(
+                |(scope, site)| {
+                    let owner = file
+                        .scopes
+                        .get(&scope)
+                        .copied()
+                        .unwrap_or(file.entry.module);
+                    (FileId::new(index), owner, site)
+                },
+            ));
+        }
         Model {
             hollow_test_sites,
+            silent_fallback_sites,
             tree: resolver.tree,
             files: resolver
                 .files

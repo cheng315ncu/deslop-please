@@ -11,7 +11,7 @@ use crate::lint::{Diagnostic, Lint, Location, Picture};
 const SCHEMA: &str = "https://json.schemastore.org/sarif-2.1.0.json";
 const VERSION: &str = "2.1.0";
 
-const ALL_LINTS: [Lint; 13] = [
+const ALL_LINTS: [Lint; 14] = [
     Lint::ModuleCycle,
     Lint::Tangle,
     Lint::FieldLeak,
@@ -25,6 +25,7 @@ const ALL_LINTS: [Lint; 13] = [
     Lint::HollowTest,
     Lint::JunkDrawer,
     Lint::ParrotComment,
+    Lint::SilentFallback,
 ];
 
 pub fn render(diagnostics: &[Diagnostic]) -> String {
@@ -93,6 +94,7 @@ fn short_description(lint: Lint) -> &'static str {
         Lint::HollowTest => "A test has no assertion tied to the behavior it exercises",
         Lint::JunkDrawer => "Externally used entities have little in common",
         Lint::ParrotComment => "A comment repeats the adjacent statement",
+        Lint::SilentFallback => "A broad error path substitutes a default value",
     }
 }
 

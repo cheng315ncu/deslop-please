@@ -72,6 +72,7 @@ pub(crate) fn extract(
         parrot_comments: Vec::new(),
         refs: Vec::new(),
         hollow_tests: Default::default(),
+        silent_fallback_sites: Vec::new(),
     };
     let Some(tree) = parse_rust(source) else {
         return summary;
@@ -278,6 +279,17 @@ impl Extractor<'_> {
         self.summary
             .hollow_tests
             .extend(crate::treesitter::lang::hollow_test::scan(
+                root,
+                self.source,
+                self.summary.language,
+                self.summary.is_test,
+                &self.scope,
+                self.offset,
+                self.line_offset,
+            ));
+    self.summary
+            .silent_fallback_sites
+            .extend(crate::treesitter::lang::silent_fallback::scan(
                 root,
                 self.source,
                 self.summary.language,
