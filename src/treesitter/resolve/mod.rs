@@ -15,6 +15,7 @@ mod clock;
 mod contracts;
 mod fresh;
 mod local_types;
+mod parameters;
 mod symbols;
 mod wrappers;
 
@@ -171,6 +172,7 @@ impl Resolver {
                 (FileId::new(index), owner, site.clone())
             }));
         }
+        let parameter_forwards = resolver.parameter_forwards(&summaries);
         let mut silent_fallback_sites = Vec::new();
         for (index, summary) in summaries.into_iter().enumerate() {
             let file = &resolver.files[index];
@@ -190,6 +192,7 @@ impl Resolver {
             hollow_test_sites,
             silent_fallback_sites,
             swallowed_error_sites,
+            parameter_forwards,
             tree: resolver.tree,
             files: resolver
                 .files

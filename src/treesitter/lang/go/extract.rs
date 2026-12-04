@@ -1110,6 +1110,12 @@ impl<'a, 't> Extractor<'a, 't> {
                 .unwrap_or_default();
             let self_name = self.receivers.get(&id).cloned();
             let forwarding = self.forwarding_candidate(body, &params, self_name.as_deref());
+            let parameter_forwards = crate::treesitter::lang::parameter_flow::forwards(
+                body,
+                &params,
+                |node| self.syntax.text(node),
+                |node| self.syntax.callee_of(node, self_name.as_deref()),
+            );
             let computes = if forwarding.is_some() {
                 facts.ops
             } else {
@@ -1122,6 +1128,7 @@ impl<'a, 't> Extractor<'a, 't> {
                 None
             };
             self.summary.decls[id.0 as usize].body_summary = Some(FunctionBodySummary {
+                parameter_forwards,
                 locals: facts.locals,
                 computes,
                 forwarding_candidate: forwarding,

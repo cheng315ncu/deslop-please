@@ -4,6 +4,7 @@ mod boolean_trap;
 pub mod go;
 mod hollow_test;
 mod parrot_comment;
+mod parameter_flow;
 pub mod python;
 pub mod rust;
 mod silent_fallback;

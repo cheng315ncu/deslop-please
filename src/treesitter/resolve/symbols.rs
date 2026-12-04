@@ -547,7 +547,7 @@ impl Resolver {
                     continue;
                 };
                 let module = self.scope_of(index, &decl.scope);
-                if let Some(target) = self.resolve_type_expr_raw(module, ty, None)
+                if let Some(target) = self.resolve_type_expr_with_self(module, ty, None)
                     && target != item
                 {
                     self.type_aliases.insert(item, target);
@@ -572,7 +572,7 @@ impl Resolver {
                 let resolved_target = decl
                     .impl_target
                     .as_ref()
-                    .and_then(|ty| self.resolve_type_expr(module, ty));
+                    .and_then(|ty| self.resolve_type_expr_with_self(module, ty, None));
                 if let Some(target) = resolved_target {
                     impl_self_types.insert(item, target);
                 }
@@ -788,12 +788,6 @@ impl Resolver {
             .insert(name.to_owned(), item);
     }
 
-    /// Resolve a declared type to the workspace type it holds, peeling the
-    /// containers that only wrap a value.
-    pub(super) fn resolve_type_expr(&self, module: NodeId, ty: &TypeExpr) -> Option<ItemId> {
-        self.resolve_type_expr_with_self(module, ty, None)
-    }
-
     /// Follow type aliases (`type A = B`) to the underlying workspace type,
     /// guarding against cyclic aliases.
     pub(super) fn resolve_alias(&self, mut item: ItemId) -> ItemId {
@@ -806,19 +800,11 @@ impl Resolver {
         item
     }
 
-    /// Resolve a declared type, substituting `Self` with `self_type` when inside
-    /// a type or `impl` block, and following type aliases to their target type.
+    /// Resolve a declared type to the workspace type it holds, peeling the
+    /// containers that only wrap a value, substituting `Self` with
+    /// `self_type` when inside a type or `impl` block, and following type
+    /// aliases to their target type.
     pub(super) fn resolve_type_expr_with_self(
-        &self,
-        module: NodeId,
-        ty: &TypeExpr,
-        self_type: Option<ItemId>,
-    ) -> Option<ItemId> {
-        self.resolve_type_expr_raw(module, ty, self_type)
-            .map(|item| self.resolve_alias(item))
-    }
-
-    fn resolve_type_expr_raw(
         &self,
         module: NodeId,
         ty: &TypeExpr,
@@ -829,10 +815,10 @@ impl Resolver {
             return None;
         }
         if peeled.path.last().map(String::as_str) == Some("Self") {
-            return self_type;
+            return self_type.map(|item| self.resolve_alias(item));
         }
         let item = self.resolve_path(module, &peeled.path)?;
-        (self.items[item.index()].kind == ItemKind::Type).then_some(item)
+        (self.items[item.index()].kind == ItemKind::Type).then(|| self.resolve_alias(item))
     }
 
     /// Resolve a (possibly qualified) path written in `module` to the item it

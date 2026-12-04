@@ -2922,3 +2922,181 @@ fn clock_and_thin_wrapper_coexist_in_cli_and_sarif() {
     assert_eq!(run(&workspace, &["--update-allow", allow]).code, Some(0));
     assert_eq!(run(&workspace, &["--allow", allow]).code, Some(0));
 }
+
+#[test]
+fn tramp_data_reports_a_stable_scoped_diagnostic() {
+    let fixture = "tramp_data";
+    let base = workspace(fixture, None, "tramp-data-base");
+    let key = "tramp_data::draft#options";
+    let reported = run_without_path(&base, &[fixture, "--json"]);
+    assert_eq!(reported.code, Some(1), "{}", reported.stderr);
+    let json: serde_json::Value = serde_json::from_str(&reported.stdout).unwrap();
+    assert_eq!(json["count"], 1);
+    let finding = &json["diagnostics"][0];
+    assert_eq!(finding["lint"], "tramp-data");
+    assert_eq!(finding["key"], key);
+    assert_eq!(finding["file"], "src/lib.rs");
+    assert_eq!(finding["line"], 1);
+    assert!(
+        finding["notes"][0]
+            .as_str()
+            .unwrap()
+            .contains("param=options")
+    );
+
+    let text = run(&base, &[]);
+    assert_eq!(text.code, Some(1));
+    assert!(text.stdout.contains("tramp-data"));
+
+    let sarif = run(&base, &["--sarif"]);
+    let json: serde_json::Value = serde_json::from_str(&sarif.stdout).unwrap();
+    assert_eq!(json["runs"][0]["results"][0]["ruleId"], "tramp-data");
+
+    let unrelated = workspace(fixture, Some("unrelated"), "tramp-data-unrelated");
+    assert_eq!(keys(&unrelated), [format!("tramp-data {key}")]);
+
+    let fixed = workspace(fixture, Some("fix"), "tramp-data-fix");
+    assert!(keys(&fixed).is_empty());
+}
+
+fn assert_tramp_keys(cases: &[(&str, &str, &[&str])]) {
+    for &(family, variant, expected) in cases {
+        let test = format!("{family}-{variant}");
+        let keys = lint_keys(&workspace(family, Some(variant), &test), "tramp-data");
+        assert_eq!(keys, expected, "{family}/{variant}");
+    }
+}
+
+#[test]
+fn tramp_data_on_two_generic_impls_gets_distinct_stable_keys() {
+    let family = "tramp_data_rust";
+    let both = workspace(family, Some("two_generic_impls"), "td-two-generic-impls");
+    let first = run_without_path(&both, &["--json"]);
+    assert_eq!(first.code, Some(1), "{}", first.stderr);
+    for _ in 0..8 {
+        let again = run_without_path(&both, &["--json"]);
+        assert_eq!(
+            again.stdout, first.stdout,
+            "the report changed between runs"
+        );
+    }
+    let json: serde_json::Value = serde_json::from_str(&first.stdout).unwrap();
+    let keys: std::collections::BTreeSet<&str> = json["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|finding| finding["lint"] == "tramp-data")
+        .map(|finding| finding["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        keys.len(),
+        2,
+        "each impl's chain needs its own key: {keys:?}"
+    );
+
+    // The base has only the `Foo<u8>` chain; allowing it must not allow `Foo<u16>`'s.
+    let base = workspace(family, None, "td-two-generic-impls-base");
+    let allow = base.with_extension("allow");
+    let allow = allow.to_str().unwrap();
+    assert_eq!(run(&base, &["--update-allow", allow]).code, Some(0));
+    let allowed = run(&both, &["--allow", allow]);
+    assert_eq!(
+        allowed.code,
+        Some(1),
+        "the new Foo<u16> chain was hidden by the Foo<u8> entry"
+    );
+}
+
+#[test]
+fn python_classmethod_arguments_bind_after_cls() {
+    assert_tramp_keys(&[(
+        "tramp_data_python",
+        "classmethod_middle",
+        &["app.main::a#cfg", "app.main::a#extra"],
+    )]);
+
+    let tail = workspace(
+        "tramp_data_python",
+        Some("classmethod_tail"),
+        "tramp_data_python-classmethod_tail",
+    );
+    let reported = run_without_path(&tail, &["--json"]);
+    let json: serde_json::Value = serde_json::from_str(&reported.stdout).unwrap();
+    let finding = &json["diagnostics"][0];
+    assert_eq!(finding["key"], "app.main::a#cfg");
+    let last = finding["notes"].as_array().unwrap().last().unwrap();
+    assert!(
+        last.as_str()
+            .unwrap()
+            .ends_with("app.main::Svc::build param=cfg"),
+        "{last}"
+    );
+}
+
+#[test]
+fn a_parameter_read_by_a_format_string_is_not_tramp_data() {
+    assert_tramp_keys(&[(
+        "tramp_data_rust",
+        "format_argument",
+        &["tramp_data_rust::draft#pages"],
+    )]);
+}
+
+#[test]
+fn a_parameter_carried_into_a_cycle_is_tramp_data() {
+    assert_tramp_keys(&[(
+        "tramp_data_rust",
+        "cycle_fed",
+        &["tramp_data_rust::start#cfg", "tramp_data_rust::start#n"],
+    )]);
+}
+
+#[test]
+fn a_nested_parameter_with_the_same_name_is_not_a_read() {
+    assert_tramp_keys(&[
+        (
+            "tramp_data_rust",
+            "closure_shadow",
+            &["tramp_data_rust::draft#cfg"],
+        ),
+        (
+            "tramp_data_python",
+            "nested_def_shadow",
+            &["app.main::a#cfg"],
+        ),
+    ]);
+}
+
+#[test]
+fn a_parameter_passed_by_reference_is_still_passed_unchanged() {
+    assert_tramp_keys(&[(
+        "tramp_data_rust",
+        "borrowed",
+        &["tramp_data_rust::draft#ctx"],
+    )]);
+}
+
+#[test]
+fn a_destructured_final_parameter_still_ends_the_chain() {
+    assert_tramp_keys(&[(
+        "tramp_data_typescript",
+        "destructured_tail",
+        &["web/src/main::a#cfg"],
+    )]);
+}
+
+#[test]
+fn a_parameter_forwarded_to_either_of_two_callees_is_tramp_data() {
+    assert_tramp_keys(&[(
+        "tramp_data_rust",
+        "two_callees",
+        &["tramp_data_rust::draft#cfg"],
+    )]);
+}
+
+#[test]
+fn the_repository_passes_its_own_check() {
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let reported = run(repository, &["--json"]);
+    assert_eq!(reported.code, Some(0), "{}", reported.stdout);
+}

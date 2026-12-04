@@ -1131,6 +1131,12 @@ impl<'a, 't> Extractor<'a, 't> {
                 })
                 .unwrap_or_default();
             let forwarding = self.forwarding_candidate(body, &params);
+            let parameter_forwards = crate::treesitter::lang::parameter_flow::forwards(
+                body,
+                &params,
+                |node| self.syntax.text(node),
+                |node| self.syntax.callee_of(node),
+            );
             let computes = if forwarding.is_some() {
                 facts.ops
             } else {
@@ -1160,6 +1166,7 @@ impl<'a, 't> Extractor<'a, 't> {
                 continue;
             }
             decl.body_summary = Some(FunctionBodySummary {
+                parameter_forwards,
                 locals: facts.locals,
                 computes,
                 forwarding_candidate: forwarding,

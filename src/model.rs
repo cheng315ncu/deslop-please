@@ -251,8 +251,13 @@ impl NodeId {
     }
 }
 
+pub type Parameter = (ItemId, String);
+
 #[derive(Debug, Default)]
 pub struct Model {
+    /// The functions and argument names a parameter is passed to unchanged,
+    /// for a parameter its function uses for nothing else; sorted.
+    pub parameter_forwards: HashMap<Parameter, Vec<Parameter>>,
     pub tree: Tree,
     /// By [`FileId`].
     pub files: Vec<File>,

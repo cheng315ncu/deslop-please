@@ -765,8 +765,27 @@ impl Extractor<'_> {
             let forwarding = node
                 .child_by_field_name("body")
                 .and_then(|body| self.forwarding(body, id, takes_self));
+            let decl = &self.summary.decls[id.0 as usize];
+            let params: Vec<_> = decl
+                .signature
+                .iter()
+                .flat_map(|sig| &sig.params)
+                .map(|param| param.name.clone())
+                .collect();
+            let parameter_forwards = node
+                .child_by_field_name("body")
+                .map(|body| {
+                    crate::treesitter::lang::parameter_flow::forwards(
+                        body,
+                        &params,
+                        |node| self.text(node),
+                        |node| Some(self.callee_expr(node)),
+                    )
+                })
+                .unwrap_or_default();
             let locals = self.locals.remove(&id).unwrap_or_default();
             self.summary.decls[id.0 as usize].body_summary = Some(FunctionBodySummary {
+                parameter_forwards,
                 locals,
                 computes,
                 forwarding_candidate: forwarding,

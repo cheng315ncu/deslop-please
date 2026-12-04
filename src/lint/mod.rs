@@ -21,6 +21,7 @@ mod structural_clone;
 mod swallowed_error;
 mod tangles;
 mod thin_wrapper;
+mod tramp_data;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -57,6 +58,7 @@ pub enum Lint {
 
     SwallowedError,
     ThinWrapper,
+    TrampData,
 }
 
 impl Lint {
@@ -82,6 +84,7 @@ impl Lint {
 
             Lint::SwallowedError => "swallowed-error",
             Lint::ThinWrapper => "thin-wrapper",
+            Lint::TrampData => "tramp-data",
         }
     }
 
@@ -107,6 +110,7 @@ impl Lint {
 
             "swallowed-error" => Some(Lint::SwallowedError),
             "thin-wrapper" => Some(Lint::ThinWrapper),
+            "tramp-data" => Some(Lint::TrampData),
             _ => None,
         }
     }
@@ -202,6 +206,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(structural_clone::check(model, scope));
     diagnostics.extend(swallowed_error::check(model, scope));
     diagnostics.extend(thin_wrapper::check(model, scope));
+    diagnostics.extend(tramp_data::check(model, scope));
     diagnostics.sort_by(|a, b| (a.lint, &a.key, &a.location).cmp(&(b.lint, &b.key, &b.location)));
     diagnostics
 }

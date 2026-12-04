@@ -412,8 +412,22 @@ impl AccessorCandidate {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct ParameterForward {
+    pub parameter: String,
+    pub callee: CalleeExpr,
+    pub slot: ArgumentSlot,
+}
+
+#[derive(Debug, Clone)]
+pub enum ArgumentSlot {
+    Position(usize),
+    Keyword(String),
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct FunctionBodySummary {
+    pub parameter_forwards: Vec<ParameterForward>,
     pub locals: Vec<LocalBinding>,
     /// True if the body performs computation (operators, control flow, macros, non-pass calls).
     pub computes: bool,
