@@ -1366,6 +1366,7 @@ fn rust_contract_visibility_follows_public_modules_and_reexports() {
             "rust_contract_visibility::hidden::ParentRestricted",
             "rust_contract_visibility::hidden::Restricted",
             "rust_contract_visibility::hidden::SeparateInternal",
+            "rust_contract_visibility::hidden::crate_only::RestrictedModule",
             "rust_contract_visibility::hidden::inner::private_nested::NestedInternal",
             "rust_contract_visibility::inline_hidden::InlineInternal",
         ]

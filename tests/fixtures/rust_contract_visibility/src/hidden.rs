@@ -11,3 +11,10 @@ pub mod inner {
         pub trait NestedInternal { fn act(&self); }
     }
 }
+
+pub mod crate_only {
+    pub trait RestrictedModule { fn act(&self); }
+}
+pub mod star {
+    pub trait GlobExported { fn act(&self); }
+}
