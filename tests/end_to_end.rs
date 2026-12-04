@@ -1118,6 +1118,21 @@ fn a_test_that_waits_on_or_reads_the_real_clock_is_reported_in_every_language() 
         ]
         .map(String::from),
     );
+    expected.extend(
+        [
+            "hollow-test gosvc/queue_test.go::TestBubble",
+            "hollow-test gosvc/queue_test.go::TestWaits",
+            "hollow-test pysvc/test_clock.py::test_yields",
+            "hollow-test rs/tests/waits.rs::own::calls_its_own",
+            "hollow-test rs/tests/waits.rs::pauses",
+            "hollow-test rs/tests/waits.rs::starts_paused",
+            "hollow-test rs/tests/waits.rs::yields",
+            "hollow-test web/src/fake.test.ts::fakes",
+            "hollow-test web/src/yields.test.ts::yields",
+        ]
+        .map(String::from),
+    );
+    expected.sort();
     assert_eq!(keys(&workspace), expected);
 }
 
