@@ -97,6 +97,12 @@ A test that sleeps or reads the clock is guessing at a timing the interface does
 
 `quote → calculate → total` adds two forwarding calls before `total` does the work. The report names every step. A single forwarder, or a function that checks the input before it delegates, does not start a chain.
 
+### boolean-trap
+
+A signature with three or more positional booleans or eight or more parameters
+is hard to read at the call site. Give related flags names in an options type,
+for example `export(path, ExportOptions { overwrite: true, ..Default::default() })`.
+
 ## License
 
 MIT

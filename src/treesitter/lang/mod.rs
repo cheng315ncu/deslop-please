@@ -1,5 +1,6 @@
 //! Language frontend abstraction and workspace layout discovery types.
 
+mod boolean_trap;
 pub mod go;
 pub mod python;
 pub mod rust;

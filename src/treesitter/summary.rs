@@ -46,6 +46,7 @@ pub struct FileSummary {
     /// Local declarations exported under another name: `(local_name, exported_name)`.
     pub export_aliases: Vec<(String, String)>,
     pub decls: Vec<ItemDecl>,
+    pub boolean_signatures: Vec<(ModuleScope, crate::model::BooleanSignature)>,
     pub refs: Vec<RawRef>,
 }
 

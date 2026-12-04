@@ -4,6 +4,7 @@
 //! `long-file` read how the files are laid out; `time-in-test` reads which
 //! tests use the real clock.
 
+mod boolean_trap;
 mod clocks;
 mod cycles;
 mod layout;
@@ -35,6 +36,7 @@ pub enum Lint {
     LongFile,
     TimeInTest,
     PassThroughChain,
+    BooleanTrap,
 }
 
 impl Lint {
@@ -48,6 +50,7 @@ impl Lint {
             Lint::LongFile => "long-file",
             Lint::TimeInTest => "time-in-test",
             Lint::PassThroughChain => "pass-through-chain",
+            Lint::BooleanTrap => "boolean-trap",
         }
     }
 
@@ -61,6 +64,7 @@ impl Lint {
             "long-file" => Some(Lint::LongFile),
             "time-in-test" => Some(Lint::TimeInTest),
             "pass-through-chain" => Some(Lint::PassThroughChain),
+            "boolean-trap" => Some(Lint::BooleanTrap),
             _ => None,
         }
     }
@@ -145,6 +149,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(layout::check(model, scope));
     diagnostics.extend(clocks::check(model, scope));
     diagnostics.extend(pass_through_chain::check(model, scope));
+    diagnostics.extend(boolean_trap::check(model, scope));
     diagnostics.sort_by(|a, b| (a.lint, &a.key, &a.location).cmp(&(b.lint, &b.key, &b.location)));
     diagnostics
 }

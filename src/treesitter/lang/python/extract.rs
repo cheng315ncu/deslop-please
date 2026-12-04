@@ -83,6 +83,7 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         imports: Vec::new(),
         export_aliases: Vec::new(),
         decls: Vec::new(),
+        boolean_signatures: Vec::new(),
         refs: Vec::new(),
     }
 }
@@ -161,6 +162,11 @@ pub(super) fn summarize(file: &DiscoveredFile, source: &str) -> FileSummary {
         ..
     } = extractor;
     refs.sort_by_key(|(offset, _)| *offset);
+    summary.boolean_signatures =
+        crate::treesitter::lang::boolean_trap::collect(tree.root_node(), source, file.language)
+            .into_iter()
+            .map(|(_, fact)| (ModuleScope::FileRoot, fact))
+            .collect();
     summary.refs = refs.into_iter().map(|(_, reference)| reference).collect();
     summary
 }
@@ -192,6 +198,14 @@ impl MethodFlags {
 }
 
 /// One use of a field of self inside a function body.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MemberUse {
+    Call,
+    Write,
+    Indexed,
+    Read,
+}
+
 struct FieldOp {
     field: String,
     write: bool,
@@ -844,7 +858,16 @@ impl<'a, 't> Extractor<'a, 't> {
             );
             receiver = extend_receiver(receiver, field.clone());
         }
-        self.member_facts(node, base, &fields, is_call, write, indexed);
+        let usage = if is_call {
+            MemberUse::Call
+        } else if write {
+            MemberUse::Write
+        } else if indexed {
+            MemberUse::Indexed
+        } else {
+            MemberUse::Read
+        };
+        self.member_facts(node, base, &fields, usage);
     }
 
     /// What a use of self.field says about the enclosing method.
@@ -853,9 +876,7 @@ impl<'a, 't> Extractor<'a, 't> {
         node: Node<'t>,
         base: Node<'t>,
         fields: &[String],
-        is_call: bool,
-        write: bool,
-        indexed: bool,
+        usage: MemberUse,
     ) {
         if base.kind() != "identifier" || self.text(base) != "self" {
             return;
@@ -866,10 +887,10 @@ impl<'a, 't> Extractor<'a, 't> {
         let outer = fields.last().cloned().expect("a chain names a field");
         let param = fields.len() == 1 && self.assigned_param(node, owner);
         let facts = self.facts.entry(owner).or_default();
-        if is_call {
+        if usage == MemberUse::Call {
             facts.mutated |= MUTATING.contains(&outer.as_str());
             facts.reaches = true;
-        } else if write {
+        } else if usage == MemberUse::Write {
             facts.mutated = true;
             if param {
                 facts.field_ops.push(FieldOp {
@@ -880,7 +901,7 @@ impl<'a, 't> Extractor<'a, 't> {
             } else {
                 facts.reaches = true;
             }
-        } else if indexed {
+        } else if usage == MemberUse::Indexed {
             facts.reaches = true;
         } else if fields.len() == 1 {
             let returned = self.syntax.in_return_position(node);
