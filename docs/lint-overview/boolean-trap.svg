@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200" width="800" height="200" role="img" aria-labelledby="boolean-trap-title boolean-trap-desc" xml:lang="en" id="boolean-trap-root">
+  <title id="boolean-trap-title">boolean-trap before and after</title>
+  <desc id="boolean-trap-desc">A long parameter list or several positional booleans make a call hard to read. An options object gives each flag a name.</desc>
+  <defs>
+      <style>
+      #boolean-trap-root { color-scheme: light dark;
+      --paper: #ffffff;
+      --ink: #1f2328;
+      --muted: #656d76;
+      --border: #d0d7de;
+      --panel: #f6f8fa;
+      --node: #8c959f;
+      --edge: #57606a;
+      --bad: #cf222e;
+      --bad-fill: #ffebe9;
+      --good: #1a7f37;
+      --good-fill: #dafbe1;
+      --link: #0969da;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+      @media (prefers-color-scheme: dark) {
+#boolean-trap-root { --paper: #0d1117;
+        --ink: #e6edf3;
+        --muted: #8d96a0;
+        --border: #30363d;
+        --panel: #161b22;
+        --node: #6e7681;
+        --edge: #8d96a0;
+        --bad: #f85149;
+        --bad-fill: #3c1618;
+        --good: #3fb950;
+        --good-fill: #12261e;
+        --link: #58a6ff; }
+}
+      #boolean-trap-root text { fill: var(--ink); font: 13px var(--sans); }
+      #boolean-trap-root .mono, #boolean-trap-root .code { font-family: var(--mono); }
+      #boolean-trap-root .code { font-size: 13px; white-space: pre; }
+      #boolean-trap-root .bold { font-weight: 600; }
+      #boolean-trap-root .muted { fill: var(--muted); }
+      #boolean-trap-root .canvas { fill: var(--paper); stroke: var(--border); }
+      #boolean-trap-root .panel { fill: var(--panel); }
+      #boolean-trap-root .mod { fill: var(--paper); stroke: var(--node); stroke-width: 1.2; }
+      #boolean-trap-root .edge { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+      #boolean-trap-root .tip { fill: var(--edge); }
+      #boolean-trap-root .badbox { fill: var(--bad-fill); stroke: var(--bad); stroke-width: 1.2; }
+      #boolean-trap-root .goodbox { fill: var(--good-fill); stroke: var(--good); stroke-width: 1.2; }
+      #boolean-trap-root .badtext { fill: var(--bad); }
+      #boolean-trap-root .goodtext { fill: var(--good); }</style>
+  </defs>
+  <rect class="canvas" x="0.5" y="0.5" width="799" height="199" rx="8" />
+  <rect class="panel" x="12" y="44" width="376" height="144" rx="6" />
+  <rect class="panel" x="412" y="44" width="376" height="144" rx="6" />
+  <rect class="badbox" x="24" y="54" width="64" height="24" rx="12" />
+  <text class="bold badtext" x="56" y="70" text-anchor="middle">Before</text>
+  <rect class="goodbox" x="424" y="54" width="56" height="24" rx="12" />
+  <text class="bold goodtext" x="452" y="70" text-anchor="middle">After</text>
+  <text class="mono bold" x="24" y="32">boolean-trap</text>
+  <text class="muted" x="24" y="104">Too many positional booleans or parameters</text>
+  <text class="bold" x="424" y="104">Give the flags names in an options object</text>
+  <rect class="mod" x="24" y="114" width="352" height="64" rx="5" />
+  <rect class="mod" x="424" y="114" width="352" height="64" rx="5" />
+  <text class="code" x="36" y="151" xml:space="preserve">render(data, true, false, true)</text>
+  <text class="code" x="436" y="142" xml:space="preserve">render(data, { cache: true,</text>
+  <text class="code" x="436" y="160" xml:space="preserve">  trace: false, pretty: true })</text>
+</svg>

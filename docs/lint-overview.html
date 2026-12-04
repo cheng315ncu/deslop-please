@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proposed structural lints · deslop-please</title>
+  <style>
+    /* Palette and figure treatment from docs/figures.py. */
+    :root {
+      color-scheme: light dark;
+      --paper: #ffffff;
+      --ink: #1f2328;
+      --muted: #656d76;
+      --border: #d0d7de;
+      --panel: #f6f8fa;
+      --node: #8c959f;
+      --edge: #57606a;
+      --bad: #cf222e;
+      --bad-fill: #ffebe9;
+      --good: #1a7f37;
+      --good-fill: #dafbe1;
+      --link: #0969da;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #0d1117;
+        --ink: #e6edf3;
+        --muted: #8d96a0;
+        --border: #30363d;
+        --panel: #161b22;
+        --node: #6e7681;
+        --edge: #8d96a0;
+        --bad: #f85149;
+        --bad-fill: #3c1618;
+        --good: #3fb950;
+        --good-fill: #12261e;
+        --link: #58a6ff;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 15px/1.6 var(--sans);
+    }
+    main {
+      width: min(100% - 32px, 800px);
+      margin: 36px auto;
+    }
+    h1 { margin: 0 0 8px; font: 600 clamp(24px, 6vw, 36px)/1.25 var(--sans); }
+    h2 { margin: 0 0 8px; font: 600 20px/1.4 var(--sans); }
+    p { margin: 0; }
+    a { color: var(--link); text-underline-offset: 0.2em; }
+    code { font-family: var(--mono); }
+    .muted, header p, footer { color: var(--muted); }
+    section { margin-top: 24px; }
+    .diagram { max-width: 100%; overflow-x: auto; }
+    .diagram:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+    .diagram a { display: block; width: fit-content; }
+    .diagram a + a { margin-top: 12px; }
+    .diagram a:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+    .diagram img { display: block; max-width: none; }
+    .scroll-hint { display: none; font-size: 13px; }
+    footer { margin-top: 24px; font-size: 13px; }
+    @media (max-width: 831px) {
+      main { margin-top: 24px; }
+      .scroll-hint { display: block; margin-top: 8px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>12 proposed structural lints</h1>
+    <p>These examples illustrate proposals for deslop-please. Each rule is planned as a separate upstream contribution.</p>
+    <p class="scroll-hint muted">Scroll each group horizontally to compare Before and After.</p>
+  </header>
+  <section>
+    <h2 id="lint-overview-calls-heading">Calls and parameters</h2>
+    <div class="diagram" tabindex="0" role="region" aria-labelledby="lint-overview-calls-heading">
+      <a id="pass-through-chain" href="lint-overview/pass-through-chain.svg">
+        <img src="lint-overview/pass-through-chain.svg" width="800" height="200"
+             alt="pass-through-chain. Several functions only forward the call. The entry point can call the implementation directly.">
+      </a>
+      <a id="thin-wrapper" href="lint-overview/thin-wrapper.svg">
+        <img src="lint-overview/thin-wrapper.svg" width="800" height="200"
+             alt="thin-wrapper. Most public methods just forward calls or return fields. This example uses the underlying Map directly.">
+      </a>
+      <a id="tramp-data" href="lint-overview/tramp-data.svg">
+        <img src="lint-overview/tramp-data.svg" width="800" height="200"
+             alt="tramp-data. The same argument passes untouched through several calls. Pass it directly to the function that uses it.">
+      </a>
+      <a id="boolean-trap" href="lint-overview/boolean-trap.svg">
+        <img src="lint-overview/boolean-trap.svg" width="800" height="200"
+             alt="boolean-trap. A long parameter list or several positional booleans make a call hard to read. An options object gives each flag a name.">
+      </a>
+    </div>
+  </section>
+  <section>
+    <h2 id="lint-overview-structure-heading">Modules and abstractions</h2>
+    <div class="diagram" tabindex="0" role="region" aria-labelledby="lint-overview-structure-heading">
+      <a id="junk-drawer" href="lint-overview/junk-drawer.svg">
+        <img src="lint-overview/junk-drawer.svg" width="800" height="200"
+             alt="junk-drawer. One module exposes several unrelated helpers. Group the helpers into modules with clear responsibilities.">
+      </a>
+      <a id="feature-envy" href="lint-overview/feature-envy.svg">
+        <img src="lint-overview/feature-envy.svg" width="800" height="200"
+             alt="feature-envy. A function works mostly with another type or module. Move the behavior to the code that owns the data.">
+      </a>
+      <a id="speculative-abstraction" href="lint-overview/speculative-abstraction.svg">
+        <img src="lint-overview/speculative-abstraction.svg" width="800" height="200"
+             alt="speculative-abstraction. An internal contract has zero or one implementation. In this example, the caller can use DiskStorage directly.">
+      </a>
+      <a id="structural-clone" href="lint-overview/structural-clone.svg">
+        <img src="lint-overview/structural-clone.svg" width="800" height="200"
+             alt="structural-clone. Functions in different files have the same normalized body. Extract the shared logic into one function.">
+      </a>
+    </div>
+  </section>
+  <section>
+    <h2 id="lint-overview-signals-heading">Errors, comments, and tests</h2>
+    <div class="diagram" tabindex="0" role="region" aria-labelledby="lint-overview-signals-heading">
+      <a id="swallowed-error" href="lint-overview/swallowed-error.svg">
+        <img src="lint-overview/swallowed-error.svg" width="800" height="200"
+             alt="swallowed-error. An error is discarded or merely logged. Let the original error reach the caller.">
+      </a>
+      <a id="silent-fallback" href="lint-overview/silent-fallback.svg">
+        <img src="lint-overview/silent-fallback.svg" width="800" height="200"
+             alt="silent-fallback. A broad error handler returns a default value. Propagate the failure and preserve its cause.">
+      </a>
+      <a id="parrot-comment" href="lint-overview/parrot-comment.svg">
+        <img src="lint-overview/parrot-comment.svg" width="800" height="200"
+             alt="parrot-comment. A comment restates the next line of code. Explain the constraint behind that line.">
+      </a>
+      <a id="hollow-test" href="lint-overview/hollow-test.svg">
+        <img src="lint-overview/hollow-test.svg" width="800" height="200"
+             alt="hollow-test. A test can pass without exercising production behavior. Assert the result of the production code.">
+      </a>
+    </div>
+  </section>
+  <section>
+    <h2 id="lint-overview-verification-heading">Corpus and verification</h2>
+    <div class="diagram" tabindex="0" role="region" aria-labelledby="lint-overview-verification-heading">
+      <a id="verification" href="lint-overview/verification.svg">
+        <img src="lint-overview/verification.svg" width="800" height="132"
+             alt="The corpus provides cases for all four language frontends. A marker verifier compares expect and clean annotations with JSON diagnostics.">
+      </a>
+    </div>
+  </section>
+  <footer>
+    <p><a href="../README.md">README</a> · <a href="https://github.com/cheng315ncu/deslop-please/blob/slop-corpus/plan.md">Proposal details</a> · <a href="https://github.com/cheng315ncu/deslop-please/blob/slop-corpus/tests/fixtures/slop_corpus/README.md">Corpus guide</a></p>
+  </footer>
+</main>
+</body>
+</html>

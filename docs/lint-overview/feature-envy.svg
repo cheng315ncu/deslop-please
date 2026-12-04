@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200" width="800" height="200" role="img" aria-labelledby="feature-envy-title feature-envy-desc" xml:lang="en" id="feature-envy-root">
+  <title id="feature-envy-title">feature-envy before and after</title>
+  <desc id="feature-envy-desc">A function works mostly with another type or module. Move the behavior to the code that owns the data.</desc>
+  <defs>
+      <style>
+      #feature-envy-root { color-scheme: light dark;
+      --paper: #ffffff;
+      --ink: #1f2328;
+      --muted: #656d76;
+      --border: #d0d7de;
+      --panel: #f6f8fa;
+      --node: #8c959f;
+      --edge: #57606a;
+      --bad: #cf222e;
+      --bad-fill: #ffebe9;
+      --good: #1a7f37;
+      --good-fill: #dafbe1;
+      --link: #0969da;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+      @media (prefers-color-scheme: dark) {
+#feature-envy-root { --paper: #0d1117;
+        --ink: #e6edf3;
+        --muted: #8d96a0;
+        --border: #30363d;
+        --panel: #161b22;
+        --node: #6e7681;
+        --edge: #8d96a0;
+        --bad: #f85149;
+        --bad-fill: #3c1618;
+        --good: #3fb950;
+        --good-fill: #12261e;
+        --link: #58a6ff; }
+}
+      #feature-envy-root text { fill: var(--ink); font: 13px var(--sans); }
+      #feature-envy-root .mono, #feature-envy-root .code { font-family: var(--mono); }
+      #feature-envy-root .code { font-size: 13px; white-space: pre; }
+      #feature-envy-root .bold { font-weight: 600; }
+      #feature-envy-root .muted { fill: var(--muted); }
+      #feature-envy-root .canvas { fill: var(--paper); stroke: var(--border); }
+      #feature-envy-root .panel { fill: var(--panel); }
+      #feature-envy-root .mod { fill: var(--paper); stroke: var(--node); stroke-width: 1.2; }
+      #feature-envy-root .edge { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+      #feature-envy-root .tip { fill: var(--edge); }
+      #feature-envy-root .badbox { fill: var(--bad-fill); stroke: var(--bad); stroke-width: 1.2; }
+      #feature-envy-root .goodbox { fill: var(--good-fill); stroke: var(--good); stroke-width: 1.2; }
+      #feature-envy-root .badtext { fill: var(--bad); }
+      #feature-envy-root .goodtext { fill: var(--good); }</style>
+  </defs>
+  <rect class="canvas" x="0.5" y="0.5" width="799" height="199" rx="8" />
+  <rect class="panel" x="12" y="44" width="376" height="144" rx="6" />
+  <rect class="panel" x="412" y="44" width="376" height="144" rx="6" />
+  <rect class="badbox" x="24" y="54" width="64" height="24" rx="12" />
+  <text class="bold badtext" x="56" y="70" text-anchor="middle">Before</text>
+  <rect class="goodbox" x="424" y="54" width="56" height="24" rx="12" />
+  <text class="bold goodtext" x="452" y="70" text-anchor="middle">After</text>
+  <text class="mono bold" x="24" y="32">feature-envy</text>
+  <text class="muted" x="24" y="104">A function mostly uses another type or module</text>
+  <text class="bold" x="424" y="104">Move the behavior to the data owner</text>
+  <rect class="mod" x="24" y="114" width="352" height="64" rx="5" />
+  <rect class="mod" x="424" y="114" width="352" height="64" rx="5" />
+  <text class="code" x="36" y="133" xml:space="preserve">Pricing.total(order):</text>
+  <text class="code" x="36" y="151" xml:space="preserve">  order.items + order.tax</text>
+  <text class="code" x="36" y="169" xml:space="preserve">  + order.shipping - order.discount</text>
+  <text class="code" x="436" y="133" xml:space="preserve">Order.total():</text>
+  <text class="code" x="436" y="151" xml:space="preserve">  self.items + self.tax</text>
+  <text class="code" x="436" y="169" xml:space="preserve">  + self.shipping - self.discount</text>
+</svg>

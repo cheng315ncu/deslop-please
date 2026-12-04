@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200" width="800" height="200" role="img" aria-labelledby="thin-wrapper-title thin-wrapper-desc" xml:lang="en" id="thin-wrapper-root">
+  <title id="thin-wrapper-title">thin-wrapper before and after</title>
+  <desc id="thin-wrapper-desc">Most public methods just forward calls or return fields. This example uses the underlying Map directly.</desc>
+  <defs>
+      <style>
+      #thin-wrapper-root { color-scheme: light dark;
+      --paper: #ffffff;
+      --ink: #1f2328;
+      --muted: #656d76;
+      --border: #d0d7de;
+      --panel: #f6f8fa;
+      --node: #8c959f;
+      --edge: #57606a;
+      --bad: #cf222e;
+      --bad-fill: #ffebe9;
+      --good: #1a7f37;
+      --good-fill: #dafbe1;
+      --link: #0969da;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+      @media (prefers-color-scheme: dark) {
+#thin-wrapper-root { --paper: #0d1117;
+        --ink: #e6edf3;
+        --muted: #8d96a0;
+        --border: #30363d;
+        --panel: #161b22;
+        --node: #6e7681;
+        --edge: #8d96a0;
+        --bad: #f85149;
+        --bad-fill: #3c1618;
+        --good: #3fb950;
+        --good-fill: #12261e;
+        --link: #58a6ff; }
+}
+      #thin-wrapper-root text { fill: var(--ink); font: 13px var(--sans); }
+      #thin-wrapper-root .mono, #thin-wrapper-root .code { font-family: var(--mono); }
+      #thin-wrapper-root .code { font-size: 13px; white-space: pre; }
+      #thin-wrapper-root .bold { font-weight: 600; }
+      #thin-wrapper-root .muted { fill: var(--muted); }
+      #thin-wrapper-root .canvas { fill: var(--paper); stroke: var(--border); }
+      #thin-wrapper-root .panel { fill: var(--panel); }
+      #thin-wrapper-root .mod { fill: var(--paper); stroke: var(--node); stroke-width: 1.2; }
+      #thin-wrapper-root .edge { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+      #thin-wrapper-root .tip { fill: var(--edge); }
+      #thin-wrapper-root .badbox { fill: var(--bad-fill); stroke: var(--bad); stroke-width: 1.2; }
+      #thin-wrapper-root .goodbox { fill: var(--good-fill); stroke: var(--good); stroke-width: 1.2; }
+      #thin-wrapper-root .badtext { fill: var(--bad); }
+      #thin-wrapper-root .goodtext { fill: var(--good); }</style>
+  </defs>
+  <rect class="canvas" x="0.5" y="0.5" width="799" height="199" rx="8" />
+  <rect class="panel" x="12" y="44" width="376" height="144" rx="6" />
+  <rect class="panel" x="412" y="44" width="376" height="144" rx="6" />
+  <rect class="badbox" x="24" y="54" width="64" height="24" rx="12" />
+  <text class="bold badtext" x="56" y="70" text-anchor="middle">Before</text>
+  <rect class="goodbox" x="424" y="54" width="56" height="24" rx="12" />
+  <text class="bold goodtext" x="452" y="70" text-anchor="middle">After</text>
+  <text class="mono bold" x="24" y="32">thin-wrapper</text>
+  <text class="muted" x="24" y="104">Most public methods only forward or return fields</text>
+  <text class="bold" x="424" y="104">Use the underlying container directly</text>
+  <rect class="mod" x="24" y="114" width="352" height="64" rx="5" />
+  <rect class="mod" x="424" y="114" width="352" height="64" rx="5" />
+  <text class="code" x="36" y="142" xml:space="preserve">Cache.get / set → Map.get / set</text>
+  <text class="code" x="36" y="160" xml:space="preserve">Cache.has / clear → Map.has / clear</text>
+  <text class="code" x="436" y="142" xml:space="preserve">cache = new Map()</text>
+  <text class="code" x="436" y="160" xml:space="preserve">cache.get(key)</text>
+</svg>

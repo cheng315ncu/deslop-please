@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 132" width="800" height="132" role="img" aria-labelledby="lint-overview-verification-title lint-overview-verification-desc" xml:lang="en" id="verification-root">
+  <title id="lint-overview-verification-title">Test corpus and marker verification</title>
+  <desc id="lint-overview-verification-desc">The corpus provides cases for all four language frontends. A marker verifier compares expect and clean annotations with JSON diagnostics.</desc>
+  <defs>
+      <style>
+      #verification-root { color-scheme: light dark;
+      --paper: #ffffff;
+      --ink: #1f2328;
+      --muted: #656d76;
+      --border: #d0d7de;
+      --panel: #f6f8fa;
+      --node: #8c959f;
+      --edge: #57606a;
+      --bad: #cf222e;
+      --bad-fill: #ffebe9;
+      --good: #1a7f37;
+      --good-fill: #dafbe1;
+      --link: #0969da;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+      @media (prefers-color-scheme: dark) {
+#verification-root { --paper: #0d1117;
+        --ink: #e6edf3;
+        --muted: #8d96a0;
+        --border: #30363d;
+        --panel: #161b22;
+        --node: #6e7681;
+        --edge: #8d96a0;
+        --bad: #f85149;
+        --bad-fill: #3c1618;
+        --good: #3fb950;
+        --good-fill: #12261e;
+        --link: #58a6ff; }
+}
+      #verification-root text { fill: var(--ink); font: 13px var(--sans); }
+      #verification-root .mono, #verification-root .code { font-family: var(--mono); }
+      #verification-root .code { font-size: 13px; white-space: pre; }
+      #verification-root .bold { font-weight: 600; }
+      #verification-root .muted { fill: var(--muted); }
+      #verification-root .canvas { fill: var(--paper); stroke: var(--border); }
+      #verification-root .panel { fill: var(--panel); }
+      #verification-root .mod { fill: var(--paper); stroke: var(--node); stroke-width: 1.2; }
+      #verification-root .edge { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+      #verification-root .tip { fill: var(--edge); }
+      #verification-root .badbox { fill: var(--bad-fill); stroke: var(--bad); stroke-width: 1.2; }
+      #verification-root .goodbox { fill: var(--good-fill); stroke: var(--good); stroke-width: 1.2; }
+      #verification-root .badtext { fill: var(--bad); }
+      #verification-root .goodtext { fill: var(--good); }</style>
+    <marker id="verification-lint-overview-verification-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path class="tip" d="M0,0 L10,5 L0,10 Z" />
+    </marker>
+  </defs>
+  <rect class="canvas" x="0.5" y="0.5" width="799" height="131" rx="8" />
+  <rect class="panel" x="12" y="12" width="776" height="108" rx="6" />
+  <path class="edge" d="M328,72 H472" marker-end="url(#verification-lint-overview-verification-arrow)" />
+  <text class="mono muted" x="400" y="59" text-anchor="middle">expect: / clean:</text>
+  <rect class="mod" x="24" y="32" width="304" height="76" rx="5" />
+  <rect class="mod" x="472" y="32" width="304" height="76" rx="5" />
+  <text class="bold" x="36" y="54" xml:space="preserve">Test corpus</text>
+  <text class="muted" x="36" y="75" xml:space="preserve">Rust · Go · Python · TypeScript/JavaScript</text>
+  <text class="muted" x="36" y="94" xml:space="preserve">Expected findings and clean controls</text>
+  <text class="bold" x="484" y="54">Marker verifier</text>
+  <text class="muted" x="484" y="75">Matches markers to JSON diagnostics</text>
+  <text class="muted" x="484" y="94">Misses, false positives, unmarked hits</text>
+</svg>
