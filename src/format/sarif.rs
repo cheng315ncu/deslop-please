@@ -11,7 +11,7 @@ use crate::lint::{Diagnostic, Lint, Location, Picture};
 const SCHEMA: &str = "https://json.schemastore.org/sarif-2.1.0.json";
 const VERSION: &str = "2.1.0";
 
-const ALL_LINTS: [Lint; 11] = [
+const ALL_LINTS: [Lint; 12] = [
     Lint::ModuleCycle,
     Lint::Tangle,
     Lint::FieldLeak,
@@ -23,6 +23,7 @@ const ALL_LINTS: [Lint; 11] = [
     Lint::BooleanTrap,
     Lint::FeatureEnvy,
     Lint::HollowTest,
+    Lint::JunkDrawer,
 ];
 
 pub fn render(diagnostics: &[Diagnostic]) -> String {
@@ -89,6 +90,7 @@ fn short_description(lint: Lint) -> &'static str {
         Lint::BooleanTrap => "A signature has many positional booleans or parameters",
         Lint::FeatureEnvy => "A function works mostly with one foreign type or module",
         Lint::HollowTest => "A test has no assertion tied to the behavior it exercises",
+        Lint::JunkDrawer => "Externally used entities have little in common",
     }
 }
 

@@ -345,12 +345,14 @@ fn inline_modules_are_registered_and_test_modules_marked() {
     outer_summary.inline_modules = vec![
         InlineModuleDecl {
             local_id: LocalModId(0),
+            line: 1,
             parent: ModuleScope::FileRoot,
             name: "tests".to_owned(),
             is_test: false,
         },
         InlineModuleDecl {
             local_id: LocalModId(1),
+            line: 2,
             parent: ModuleScope::Inline(LocalModId(0)),
             name: "helpers".to_owned(),
             is_test: false,

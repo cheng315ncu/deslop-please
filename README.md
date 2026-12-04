@@ -44,6 +44,8 @@ Pass `--lang` to check one language (`rust`, `typescript`/`ts`/`js`, `go`, `pyth
 deslop-please --lang ts
 ```
 
+`junk-drawer` reports modules with at least eight disconnected groups of entities that callers use from at least two other modules. A shared type or helper can connect the entities into one group.
+
 ### It's not my fault 
 
 Sure, let's just mute them:

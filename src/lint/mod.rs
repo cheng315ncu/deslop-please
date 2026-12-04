@@ -9,6 +9,7 @@ mod clocks;
 mod cycles;
 mod feature_envy;
 mod hollow_test;
+mod junk_drawer;
 mod layout;
 mod leaks;
 mod pass_through_chain;
@@ -41,6 +42,7 @@ pub enum Lint {
     BooleanTrap,
     FeatureEnvy,
     HollowTest,
+    JunkDrawer,
 }
 
 impl Lint {
@@ -57,6 +59,7 @@ impl Lint {
             Lint::BooleanTrap => "boolean-trap",
             Lint::FeatureEnvy => "feature-envy",
             Lint::HollowTest => "hollow-test",
+            Lint::JunkDrawer => "junk-drawer",
         }
     }
 
@@ -73,6 +76,7 @@ impl Lint {
             "boolean-trap" => Some(Lint::BooleanTrap),
             "feature-envy" => Some(Lint::FeatureEnvy),
             "hollow-test" => Some(Lint::HollowTest),
+            "junk-drawer" => Some(Lint::JunkDrawer),
             _ => None,
         }
     }
@@ -161,6 +165,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(boolean_trap::check(model, scope));
     diagnostics.extend(feature_envy::check(model, scope));
     diagnostics.extend(hollow_test::check(model, scope));
+    diagnostics.extend(junk_drawer::check(model, &graph, scope));
     diagnostics.sort_by(|a, b| (a.lint, &a.key, &a.location).cmp(&(b.lint, &b.key, &b.location)));
     diagnostics
 }

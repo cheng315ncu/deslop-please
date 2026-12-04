@@ -84,6 +84,9 @@ pub struct Node {
     /// The language it and its modules are written in. The workspace has
     /// none of its own.
     pub language: Option<Language>,
+    /// For a module written inside a file's text (`mod inner { .. }`): that
+    /// file's path and the line its declaration starts on.
+    pub written_at: Option<(String, u32)>,
 }
 
 #[derive(Debug, Clone)]
@@ -108,6 +111,7 @@ impl Tree {
             depth: 0,
             test: false,
             language: None,
+            written_at: None,
         };
         Tree {
             nodes: vec![root],
@@ -148,6 +152,7 @@ impl Tree {
             depth: parent_node.depth + 1,
             test: false,
             language: language.or(parent_node.language),
+            written_at: None,
         });
         self.children.insert(key, id);
         id
@@ -326,6 +331,8 @@ pub struct Item {
     /// fields can still be reported as leaks, but do not count toward `kept`
     /// in `field-leak`.
     pub may_escape: bool,
+    /// For a trait's `impl` block: the trait, when the crate defines it.
+    pub implements: Option<ItemId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -492,6 +499,7 @@ pub mod tests {
                 takes_self: false,
                 holds_nothing: false,
                 may_escape: false,
+                implements: None,
             });
             ItemId::new(self.model.items.len() - 1)
         }
