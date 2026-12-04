@@ -60,6 +60,7 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         imports: Vec::new(),
         export_aliases: Vec::new(),
         decls: Vec::new(),
+        parrot_comments: Vec::new(),
         refs: Vec::new(),
     }
 }
@@ -156,6 +157,11 @@ pub(super) fn summarize(file: &DiscoveredFile, source: &str) -> FileSummary {
         ..
     } = ex;
     refs.sort_by_key(|(offset, _)| *offset);
+    summary.parrot_comments =
+        crate::treesitter::lang::parrot_comment::collect(tree.root_node(), source, file.language)
+            .into_iter()
+            .map(|(_, fact)| (ModuleScope::FileRoot, fact))
+            .collect();
     summary.refs = refs.into_iter().map(|(_, reference)| reference).collect();
     summary
 }

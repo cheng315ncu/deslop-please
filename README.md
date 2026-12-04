@@ -94,6 +94,12 @@ A test that sleeps or reads the clock is guessing at a timing the interface does
 
 ![time-in-test: before, the test drains starts its work and sleeps 100 ms, hoping the work is done; after, it joins the thread the work runs on and waits exactly as long as the work takes](docs/time-in-test.svg)
 
+### parrot-comment
+
+Adjacent comments such as `// Increment retry count.` above
+`retry_count += increment;` repeat what readers can already see. Use a
+comment to explain why the scheduler needs that retry.
+
 ## License
 
 MIT

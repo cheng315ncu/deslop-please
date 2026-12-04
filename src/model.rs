@@ -260,6 +260,15 @@ pub struct File {
     pub test: bool,
     /// Every line of its text, blank and comment lines too.
     pub lines: usize,
+    pub parrot_comments: Vec<(NodeId, ParrotComment)>,
+}
+
+/// A comment whose wording repeats the next statement.
+#[derive(Debug, Clone)]
+pub struct ParrotComment {
+    pub owner: String,
+    pub text: String,
+    pub line: u32,
 }
 
 #[derive(Debug)]
@@ -415,6 +424,7 @@ pub mod tests {
                     module: node,
                     test: false,
                     lines: 1,
+                    parrot_comments: Vec::new(),
                 });
             }
             node
@@ -427,6 +437,7 @@ pub mod tests {
                 module,
                 test: false,
                 lines,
+                parrot_comments: Vec::new(),
             });
         }
 

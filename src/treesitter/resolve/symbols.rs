@@ -69,6 +69,11 @@ impl Resolver {
                     module,
                     test: is_test,
                     lines: summary.lines,
+                    parrot_comments: summary
+                        .parrot_comments
+                        .iter()
+                        .map(|(scope, fact)| (scopes[scope], fact.clone()))
+                        .collect(),
                 },
                 benchmark: layout.benchmarks.contains(&summary.file_path),
                 discovered: found,

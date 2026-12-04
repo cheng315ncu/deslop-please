@@ -1,6 +1,7 @@
 //! Language frontend abstraction and workspace layout discovery types.
 
 pub mod go;
+mod parrot_comment;
 pub mod python;
 pub mod rust;
 pub mod typescript;
