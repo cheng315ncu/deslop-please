@@ -77,6 +77,7 @@ fn summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
 
 fn decl(local: u32, name: &str, kind: ItemKind) -> ItemDecl {
     ItemDecl {
+        line: None,
         local_id: LocalDeclId(local),
         scope: ModuleScope::FileRoot,
         name: name.to_owned(),
@@ -84,6 +85,11 @@ fn decl(local: u32, name: &str, kind: ItemKind) -> ItemDecl {
         parent_decl: None,
         impl_target: None,
         impl_trait: None,
+        contract: None,
+        contract_public: false,
+        bases: Vec::new(),
+        type_params: Vec::new(),
+        abstract_method: false,
         is_exported: true,
         is_default_export: false,
         trait_impl: false,
@@ -136,6 +142,7 @@ fn signature(params: &[(&str, Option<TypeExpr>)], ret: Option<TypeExpr>) -> Func
             .map(|(name, ty)| ParamDecl {
                 name: (*name).to_owned(),
                 ty: ty.clone(),
+                optional: false,
             })
             .collect(),
         return_type: ret,

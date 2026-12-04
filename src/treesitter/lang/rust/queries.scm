@@ -20,6 +20,7 @@
 (union_item) @decl.union
 (enum_item) @decl.enum
 (trait_item) @decl.trait
+(macro_definition) @macro
 (type_item) @decl.type
 (associated_type) @decl.type
 (impl_item) @decl.impl

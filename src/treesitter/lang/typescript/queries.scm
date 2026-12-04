@@ -151,3 +151,6 @@
 (do_statement) @computes
 (try_statement) @computes
 (throw_statement) @computes
+
+(interface_declaration body: (interface_body [(method_signature) (property_signature)] @method))
+(type_alias_declaration value: (object_type [(method_signature) (property_signature)] @method))

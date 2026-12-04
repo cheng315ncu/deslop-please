@@ -12,6 +12,7 @@
 //! (`clock`).
 
 mod clock;
+mod contracts;
 mod fresh;
 mod local_types;
 mod symbols;
@@ -127,7 +128,9 @@ impl Resolver {
         resolver.resolve_references(&summaries);
         resolver.detect_wrappers(&summaries);
         resolver.mark_escaping_fields(&summaries);
+        let contract_implementations = resolver.contract_implementations(&summaries);
         Model {
+            contract_implementations,
             tree: resolver.tree,
             files: resolver
                 .files

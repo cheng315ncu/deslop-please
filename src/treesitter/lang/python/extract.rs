@@ -5,6 +5,7 @@
 //! ItemDecls, and ScopeIndex supplies the enclosing holder for every reference
 //! and function-body fact.
 
+use crate::treesitter::summary::ContractKind;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
@@ -238,6 +239,7 @@ impl<'a, 't> Extractor<'a, 't> {
 
     fn push_decl(
         &mut self,
+        line: Option<u32>,
         name: String,
         kind: ItemKind,
         parent: Option<LocalDeclId>,
@@ -246,6 +248,7 @@ impl<'a, 't> Extractor<'a, 't> {
             u32::try_from(self.summary.decls.len()).expect("fewer than 2^32 declarations"),
         );
         self.summary.decls.push(ItemDecl {
+            line,
             local_id: id,
             scope: ModuleScope::FileRoot,
             name,
@@ -253,6 +256,11 @@ impl<'a, 't> Extractor<'a, 't> {
             parent_decl: parent,
             impl_target: None,
             impl_trait: None,
+            contract: None,
+            contract_public: false,
+            bases: Vec::new(),
+            type_params: Vec::new(),
+            abstract_method: false,
             is_exported: false,
             is_default_export: false,
             trait_impl: false,
@@ -362,9 +370,58 @@ impl<'a, 't> Extractor<'a, 't> {
             return;
         };
         let name = self.text(name).to_owned();
-        let id = self.push_decl(name, ItemKind::Type, None);
-        // Python has no private declarations: from mod import _foo is legal.
-        self.decl_mut(id).is_exported = true;
+        let public = !name.starts_with('_');
+        let id = self.push_decl(Some(node_line(node)), name, ItemKind::Type, None);
+        let bases: Vec<_> = node
+            .child_by_field_name("superclasses")
+            .into_iter()
+            .flat_map(named_children)
+            .filter_map(|base| self.syntax.type_expression(base))
+            .collect();
+        // `class Rate(metaclass=ABCMeta)` is as abstract as `class Rate(ABC)`.
+        let abstract_meta = node
+            .child_by_field_name("superclasses")
+            .into_iter()
+            .flat_map(named_children)
+            .filter(|argument| argument.kind() == "keyword_argument")
+            .any(|argument| {
+                argument
+                    .child_by_field_name("name")
+                    .is_some_and(|name| self.text(name) == "metaclass")
+                    && argument
+                        .child_by_field_name("value")
+                        .is_some_and(|value| self.text(value).rsplit('.').next() == Some("ABCMeta"))
+            });
+        let contract = bases
+            .iter()
+            .find_map(|base| match base.path.last().map(String::as_str) {
+                Some("ABC") => Some(ContractKind::Nominal),
+                Some("Protocol") => Some(ContractKind::Protocol),
+                _ => None,
+            })
+            .or(abstract_meta.then_some(ContractKind::Nominal));
+        // `Protocol[T]` and `Generic[T]` declare the class's type parameters.
+        let type_params = bases
+            .iter()
+            .filter(|base| {
+                matches!(
+                    base.path.last().map(String::as_str),
+                    Some("Protocol" | "Generic")
+                )
+            })
+            .flat_map(|base| &base.args)
+            .filter_map(|arg| match arg.path.as_slice() {
+                [name] if arg.args.is_empty() => Some(name.clone()),
+                _ => None,
+            })
+            .collect();
+        let decl = self.decl_mut(id);
+        decl.type_params = type_params;
+        // Explicit imports of underscore-prefixed Python names still resolve.
+        decl.is_exported = true;
+        decl.contract = contract;
+        decl.contract_public = public;
+        decl.bases = bases;
         self.index.add_holder(node.byte_range(), id);
         self.index.add_parent(node.byte_range(), id);
         self.classes.insert(node.start_byte(), id);
@@ -396,7 +453,11 @@ impl<'a, 't> Extractor<'a, 't> {
             return;
         };
         let name = self.text(name).to_owned();
-        let flags = MethodFlags::of(&self.syntax.decorators(node));
+        let decorators = self.syntax.decorators(node);
+        let flags = MethodFlags::of(&decorators);
+        let abstract_method = decorators
+            .iter()
+            .any(|name| name.rsplit('.').next() == Some("abstractmethod"));
         let (signature, annotations) = self.signature_of(node);
         let takes_self = parent.is_some()
             && !flags.is_static
@@ -405,10 +466,11 @@ impl<'a, 't> Extractor<'a, 't> {
                 .params
                 .first()
                 .is_some_and(|param| param.name == "self");
-        let id = self.push_decl(name, ItemKind::Function, parent);
+        let id = self.push_decl(Some(node_line(node)), name, ItemKind::Function, parent);
         let decl = self.decl_mut(id);
         decl.is_exported = parent.is_none();
         decl.takes_self = takes_self;
+        decl.abstract_method = abstract_method;
         decl.signature = Some(signature);
         self.methods.insert(id, flags);
         self.index.add_holder(node.byte_range(), id);
@@ -436,7 +498,8 @@ impl<'a, 't> Extractor<'a, 't> {
                 let name = self.text(left).to_owned();
                 match holder.map(|id| (id, self.summary.decls[id.0 as usize].kind)) {
                     None => {
-                        let id = self.push_decl(name, ItemKind::Constant, None);
+                        let id =
+                            self.push_decl(Some(node_line(node)), name, ItemKind::Constant, None);
                         let decl = self.decl_mut(id);
                         decl.is_exported = true;
                         decl.type_annotation = ty;
@@ -574,7 +637,12 @@ impl<'a, 't> Extractor<'a, 't> {
             }
             return existing;
         }
-        let id = self.push_decl(name.clone(), ItemKind::Field, Some(class));
+        let id = self.push_decl(
+            value.map(node_line),
+            name.clone(),
+            ItemKind::Field,
+            Some(class),
+        );
         self.decl_mut(id).type_annotation = ty;
         self.fields.insert((class, name), id);
         if let Some(value) = value {
@@ -641,7 +709,11 @@ impl<'a, 't> Extractor<'a, 't> {
                 if let Some(type_node) = type_node {
                     annotations.push(type_node);
                 }
-                params.push(ParamDecl { name, ty });
+                params.push(ParamDecl {
+                    name,
+                    ty,
+                    optional: false,
+                });
             }
         }
         let return_node = node.child_by_field_name("return_type");

@@ -44,6 +44,8 @@ Pass `--lang` to check one language (`rust`, `typescript`/`ts`/`js`, `go`, `pyth
 deslop-please --lang ts
 ```
 
+`speculative-abstraction` reports internal contracts such as a private trait backed by only one type. Concrete test doubles count as implementations, and public contracts are exempt.
+
 ### It's not my fault 
 
 Sure, let's just mute them:

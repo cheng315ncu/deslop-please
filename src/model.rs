@@ -244,6 +244,7 @@ pub struct Model {
     pub wrappers: HashMap<ItemId, Wrapper>,
     /// Every call in test code that waits on the real clock or reads it.
     pub clock_uses: Vec<ClockUse>,
+    pub contract_implementations: HashMap<ItemId, usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -264,6 +265,8 @@ pub struct File {
 
 #[derive(Debug)]
 pub struct Item {
+    pub line: Option<u32>,
+    pub test: bool,
     /// How its module writes it: `Ready`, `Ready::new`, `<u64 as Display>::fmt`.
     pub name: String,
     /// The module it is written in.
@@ -437,6 +440,8 @@ pub mod tests {
                 .iter()
                 .position(|file| file.module == owner);
             self.model.items.push(Item {
+                line: None,
+                test: false,
                 name: name.into(),
                 owner,
                 module: None,

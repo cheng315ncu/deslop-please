@@ -9,6 +9,7 @@ mod cycles;
 mod layout;
 mod leaks;
 mod shallow;
+mod speculative_abstraction;
 mod tangles;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -33,6 +34,7 @@ pub enum Lint {
     WideDirectory,
     LongFile,
     TimeInTest,
+    SpeculativeAbstraction,
 }
 
 impl Lint {
@@ -45,6 +47,7 @@ impl Lint {
             Lint::WideDirectory => "wide-directory",
             Lint::LongFile => "long-file",
             Lint::TimeInTest => "time-in-test",
+            Lint::SpeculativeAbstraction => "speculative-abstraction",
         }
     }
 
@@ -57,6 +60,7 @@ impl Lint {
             "wide-directory" => Some(Lint::WideDirectory),
             "long-file" => Some(Lint::LongFile),
             "time-in-test" => Some(Lint::TimeInTest),
+            "speculative-abstraction" => Some(Lint::SpeculativeAbstraction),
             _ => None,
         }
     }
@@ -140,6 +144,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(shallow::check(model, &graph, scope));
     diagnostics.extend(layout::check(model, scope));
     diagnostics.extend(clocks::check(model, scope));
+    diagnostics.extend(speculative_abstraction::check(model, scope));
     diagnostics.sort_by(|a, b| a.lint.cmp(&b.lint).then_with(|| a.key.cmp(&b.key)));
     diagnostics
 }

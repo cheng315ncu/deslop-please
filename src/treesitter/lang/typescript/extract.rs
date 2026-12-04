@@ -4,6 +4,7 @@
 //! declarations become `ItemDecl`s, and `ScopeIndex` supplies the enclosing
 //! holder and parent for every reference and function-body fact.
 
+use crate::treesitter::summary::{ContractKind, TypeExpr};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::LazyLock;
@@ -205,6 +206,7 @@ impl<'a, 't> Extractor<'a, 't> {
 
     fn push_decl(
         &mut self,
+        line: Option<u32>,
         name: String,
         kind: ItemKind,
         parent: Option<LocalDeclId>,
@@ -213,6 +215,7 @@ impl<'a, 't> Extractor<'a, 't> {
             u32::try_from(self.summary.decls.len()).expect("fewer than 2^32 declarations"),
         );
         self.summary.decls.push(ItemDecl {
+            line,
             local_id: id,
             scope: ModuleScope::FileRoot,
             name,
@@ -220,6 +223,11 @@ impl<'a, 't> Extractor<'a, 't> {
             parent_decl: parent,
             impl_target: None,
             impl_trait: None,
+            contract: None,
+            contract_public: false,
+            bases: Vec::new(),
+            type_params: Vec::new(),
+            abstract_method: false,
             is_exported: false,
             is_default_export: false,
             trait_impl: false,
@@ -335,14 +343,64 @@ impl<'a, 't> Extractor<'a, 't> {
             return;
         };
         let (exported, default) = self.export_flags(node);
-        let id = self.push_decl(self.syntax.property_name(name), ItemKind::Type, None);
+        let id = self.push_decl(
+            Some(node_line(node)),
+            self.syntax.property_name(name),
+            ItemKind::Type,
+            None,
+        );
         let decl = self.decl_mut(id);
         decl.is_exported = exported;
         decl.is_default_export = default;
+        // A type alias of an object type (`type Source = { rate(): number }`)
+        // is a contract written another way.
+        let object_alias = node.kind() == "type_alias_declaration"
+            && node
+                .child_by_field_name("value")
+                .is_some_and(|value| value.kind() == "object_type");
+        decl.contract = match node.kind() {
+            "interface_declaration" => Some(ContractKind::Structural),
+            "type_alias_declaration" if object_alias => Some(ContractKind::Structural),
+            "abstract_class_declaration" => Some(ContractKind::Nominal),
+            _ => None,
+        };
+        let type_params = self.type_param_names(node);
+        let bases = self.contract_bases(node);
+        let decl = self.decl_mut(id);
+        decl.bases = bases;
+        decl.type_params = type_params;
         self.index.add_holder(node.byte_range(), id);
-        if class || variant_owner {
+        if class || variant_owner || node.kind() == "interface_declaration" || object_alias {
             self.index.add_parent(node.byte_range(), id);
         }
+    }
+
+    /// The names of a declaration's generic parameters: `T` in `Mapper<T>`.
+    fn type_param_names(&self, node: Node) -> Vec<String> {
+        node.child_by_field_name("type_parameters")
+            .into_iter()
+            .flat_map(named_children)
+            .filter_map(|param| param.child_by_field_name("name"))
+            .map(|name| self.text(name).to_owned())
+            .collect()
+    }
+
+    fn contract_bases(&self, node: Node) -> Vec<TypeExpr> {
+        named_children(node)
+            .into_iter()
+            .filter(|child| matches!(child.kind(), "class_heritage" | "extends_type_clause"))
+            .flat_map(|child| {
+                if child.kind() == "class_heritage" {
+                    named_children(child)
+                        .into_iter()
+                        .flat_map(named_children)
+                        .collect()
+                } else {
+                    named_children(child)
+                }
+            })
+            .filter_map(|base| self.syntax.type_expression(base))
+            .collect()
     }
 
     fn default_class(&mut self, node: Node) {
@@ -351,6 +409,7 @@ impl<'a, 't> Extractor<'a, 't> {
             .map(|n| self.syntax.property_name(n))
             .filter(|n| !n.is_empty());
         let id = self.push_decl(
+            Some(node_line(node)),
             name.unwrap_or_else(|| "default".to_owned()),
             ItemKind::Type,
             None,
@@ -358,6 +417,7 @@ impl<'a, 't> Extractor<'a, 't> {
         let decl = self.decl_mut(id);
         decl.is_exported = true;
         decl.is_default_export = true;
+        self.decl_mut(id).bases = self.contract_bases(node);
         self.index.add_holder(node.byte_range(), id);
         self.index.add_parent(node.byte_range(), id);
     }
@@ -373,7 +433,7 @@ impl<'a, 't> Extractor<'a, 't> {
             Some(self.syntax.property_name(node))
         };
         if let Some(name) = name {
-            self.push_decl(name, ItemKind::Variant, Some(parent));
+            self.push_decl(Some(node_line(node)), name, ItemKind::Variant, Some(parent));
         }
     }
 
@@ -388,6 +448,7 @@ impl<'a, 't> Extractor<'a, 't> {
             .child_by_field_name("type")
             .and_then(|t| self.syntax.type_expression(t));
         let id = self.push_decl(
+            Some(node_line(node)),
             self.syntax.property_name(name),
             ItemKind::Field,
             Some(parent),
@@ -409,7 +470,12 @@ impl<'a, 't> Extractor<'a, 't> {
         let ty = node
             .child_by_field_name("type")
             .and_then(|t| self.syntax.type_expression(t));
-        let id = self.push_decl(self.text(pattern).to_owned(), ItemKind::Field, Some(parent));
+        let id = self.push_decl(
+            Some(node_line(node)),
+            self.text(pattern).to_owned(),
+            ItemKind::Field,
+            Some(parent),
+        );
         self.decl_mut(id).type_annotation = ty;
         self.index.add_holder(node.byte_range(), id);
     }
@@ -426,14 +492,35 @@ impl<'a, 't> Extractor<'a, 't> {
             getter: has_token(node, "get"),
             setter: has_token(node, "set"),
         };
-        let signature = self.signature_of(node);
+        // A property signature of a function type (`rate: () => number`)
+        // declares a method as well.
+        let signature = match node.kind() {
+            "property_signature" => {
+                let Some(function) = node
+                    .child_by_field_name("type")
+                    .and_then(|ty| ty.named_child(0))
+                    .filter(|ty| ty.kind() == "function_type")
+                else {
+                    return;
+                };
+                self.signature_of(function)
+            }
+            _ => self.signature_of(node),
+        };
         let id = self.push_decl(
+            Some(node_line(node)),
             self.syntax.property_name(name),
             ItemKind::Function,
             Some(parent),
         );
+        let visible = name.kind() != "private_property_identifier"
+            && !named_children(node).into_iter().any(|child| {
+                child.kind() == "accessibility_modifier" && self.text(child) != "public"
+            });
         let decl = self.decl_mut(id);
+        decl.is_exported = visible;
         decl.takes_self = !flags.is_static;
+        decl.abstract_method = node.kind() == "abstract_method_signature";
         decl.signature = Some(signature);
         self.methods.insert(id, flags);
         self.index.add_holder(node.byte_range(), id);
@@ -457,7 +544,7 @@ impl<'a, 't> Extractor<'a, 't> {
         }
         let (exported, exported_default) = self.export_flags(node);
         let signature = self.signature_of(node);
-        let id = self.push_decl(name, ItemKind::Function, None);
+        let id = self.push_decl(Some(node_line(node)), name, ItemKind::Function, None);
         let decl = self.decl_mut(id);
         decl.is_exported = exported || default;
         decl.is_default_export = exported_default || default;
@@ -487,7 +574,9 @@ impl<'a, 't> Extractor<'a, 't> {
                 ) {
                     if name_node.kind() == "identifier" {
                         let signature = self.signature_of(value);
+                        let bases = self.inline_implementation(declarator);
                         let id = self.push_decl(
+                            Some(node_line(node)),
                             self.text(name_node).to_owned(),
                             ItemKind::Function,
                             None,
@@ -496,6 +585,7 @@ impl<'a, 't> Extractor<'a, 't> {
                         decl.is_exported = exported;
                         decl.is_default_export = default;
                         decl.signature = Some(signature);
+                        decl.bases = bases;
                         self.index.add_holder(value.byte_range(), id);
                         if let Some(body) = value.child_by_field_name("body") {
                             self.add_body(id, body);
@@ -507,14 +597,35 @@ impl<'a, 't> Extractor<'a, 't> {
             let ty = declarator
                 .child_by_field_name("type")
                 .and_then(|t| self.syntax.type_expression(t));
+            let bases = self.inline_implementation(declarator);
             for name in self.syntax.binding_names(name_node) {
-                let id = self.push_decl(name, ItemKind::Constant, None);
+                let id = self.push_decl(Some(node_line(node)), name, ItemKind::Constant, None);
                 let decl = self.decl_mut(id);
                 decl.is_exported = exported;
                 decl.is_default_export = default;
                 decl.type_annotation = ty.clone();
+                decl.bases = bases.clone();
             }
         }
+    }
+
+    /// The contract a value implements inline: `const source: Source = { ... }`
+    /// or `const handle: Handler = (request) => ...`.
+    fn inline_implementation(&self, declarator: Node) -> Vec<TypeExpr> {
+        let implements = declarator
+            .child_by_field_name("value")
+            .is_some_and(|value| {
+                matches!(
+                    value.kind(),
+                    "object" | "arrow_function" | "function_expression" | "generator_function"
+                )
+            });
+        declarator
+            .child_by_field_name("type")
+            .filter(|_| implements)
+            .and_then(|ty| self.syntax.type_expression(ty))
+            .into_iter()
+            .collect()
     }
 
     fn skip_nested_bodies(&mut self, m: &Matches<'t>) {
@@ -1186,7 +1297,12 @@ impl<'a, 't> Extractor<'a, 't> {
                 let ty = parameter
                     .child_by_field_name("type")
                     .and_then(|t| self.syntax.type_expression(t));
-                params.push(ParamDecl { name, ty });
+                params.push(ParamDecl {
+                    name,
+                    ty,
+                    optional: parameter.kind() == "optional_parameter"
+                        || parameter.child_by_field_name("value").is_some(),
+                });
             }
         } else if let Some(parameter) = node.child_by_field_name("parameter")
             && parameter.kind() == "identifier"
@@ -1194,6 +1310,7 @@ impl<'a, 't> Extractor<'a, 't> {
             params.push(ParamDecl {
                 name: self.text(parameter).to_owned(),
                 ty: None,
+                optional: false,
             });
         }
         let return_type = node

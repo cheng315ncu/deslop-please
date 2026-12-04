@@ -6,6 +6,7 @@
 //! parent for every reference and function-body fact. Go names its method
 //! receiver (`q`), so the extractor maps that name to `self`.
 
+use crate::treesitter::summary::ContractKind;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
@@ -179,6 +180,7 @@ struct Extractor<'a, 't> {
 impl<'a, 't> Extractor<'a, 't> {
     fn push_decl(
         &mut self,
+        line: Option<u32>,
         name: String,
         kind: ItemKind,
         parent: Option<LocalDeclId>,
@@ -187,6 +189,7 @@ impl<'a, 't> Extractor<'a, 't> {
             u32::try_from(self.summary.decls.len()).expect("fewer than 2^32 declarations"),
         );
         self.summary.decls.push(ItemDecl {
+            line,
             local_id: id,
             scope: ModuleScope::FileRoot,
             name,
@@ -194,6 +197,11 @@ impl<'a, 't> Extractor<'a, 't> {
             parent_decl: parent,
             impl_target: None,
             impl_trait: None,
+            contract: None,
+            contract_public: false,
+            bases: Vec::new(),
+            type_params: Vec::new(),
+            abstract_method: false,
             is_exported: false,
             is_default_export: false,
             trait_impl: false,
@@ -285,9 +293,28 @@ impl<'a, 't> Extractor<'a, 't> {
             return;
         };
         let name = self.syntax.text(name).to_owned();
-        let id = self.push_decl(name.clone(), ItemKind::Type, None);
+        let id = self.push_decl(Some(node_line(node)), name.clone(), ItemKind::Type, None);
         let exported = starts_uppercase(&name);
-        self.decl_mut(id).is_exported = exported;
+        let type_params = node
+            .child_by_field_name("type_parameters")
+            .into_iter()
+            .flat_map(named_children)
+            .flat_map(|param| {
+                named_children(param)
+                    .into_iter()
+                    .filter(|child| child.kind() == "identifier")
+            })
+            .map(|param| self.syntax.text(param).to_owned())
+            .collect();
+        let decl = self.decl_mut(id);
+        decl.is_exported = exported;
+        decl.type_params = type_params;
+        if node
+            .child_by_field_name("type")
+            .is_some_and(|ty| ty.kind() == "interface_type")
+        {
+            decl.contract = Some(ContractKind::Structural);
+        }
         self.index.add_holder(node.byte_range(), id);
         if let Some(ty) = node.child_by_field_name("type")
             && matches!(ty.kind(), "struct_type" | "interface_type")
@@ -308,14 +335,22 @@ impl<'a, 't> Extractor<'a, 't> {
             .filter(|child| child.kind() == "field_identifier")
             .map(|child| self.syntax.text(child).to_owned())
             .collect();
-        // An embedded field (`Item`, `*pkg.Item`) is named after its type.
+        // An embedded field (`Item`, `*pkg.Item`) is named after its type, and
+        // its methods are promoted to the struct.
         if names.is_empty()
-            && let Some(embedded) = ty.as_ref().and_then(|ty| ty.path.last().cloned())
+            && let Some(ty) = &ty
+            && let Some(embedded) = ty.path.last().cloned()
         {
             names.push(embedded);
+            self.decl_mut(parent).bases.push(ty.clone());
         }
         for name in names {
-            let id = self.push_decl(name.clone(), ItemKind::Field, Some(parent));
+            let id = self.push_decl(
+                Some(node_line(node)),
+                name.clone(),
+                ItemKind::Field,
+                Some(parent),
+            );
             let exported = starts_uppercase(&name);
             let decl = self.decl_mut(id);
             decl.is_exported = exported;
@@ -333,7 +368,12 @@ impl<'a, 't> Extractor<'a, 't> {
         };
         let name = self.syntax.text(name).to_owned();
         let signature = self.signature_of(node, None);
-        let id = self.push_decl(name.clone(), ItemKind::Function, Some(parent));
+        let id = self.push_decl(
+            Some(node_line(node)),
+            name.clone(),
+            ItemKind::Function,
+            Some(parent),
+        );
         let exported = starts_uppercase(&name);
         let decl = self.decl_mut(id);
         decl.is_exported = exported;
@@ -349,7 +389,12 @@ impl<'a, 't> Extractor<'a, 't> {
         let name = self.syntax.text(name_node).to_owned();
         let signature = self.signature_of(node, None);
         let making = self.making(node);
-        let id = self.push_decl(name.clone(), ItemKind::Function, None);
+        let id = self.push_decl(
+            Some(node_line(node)),
+            name.clone(),
+            ItemKind::Function,
+            None,
+        );
         let exported = starts_uppercase(&name);
         let decl = self.decl_mut(id);
         decl.is_exported = exported;
@@ -378,16 +423,22 @@ impl<'a, 't> Extractor<'a, 't> {
         let ty = receiver.ty;
         let name = self.syntax.text(name_node).to_owned();
         let impl_name = ty.path.last().cloned().unwrap_or_default();
-        let impl_id = self.push_decl(impl_name, ItemKind::Impl, None);
+        let impl_id = self.push_decl(Some(node_line(node)), impl_name, ItemKind::Impl, None);
         self.decl_mut(impl_id).impl_target = Some(ty.clone());
         let signature = self.signature_of(
             node,
             Some(ParamDecl {
                 name: "self".to_owned(),
                 ty: Some(ty),
+                optional: false,
             }),
         );
-        let id = self.push_decl(name.clone(), ItemKind::Function, Some(impl_id));
+        let id = self.push_decl(
+            Some(node_line(node)),
+            name.clone(),
+            ItemKind::Function,
+            Some(impl_id),
+        );
         let exported = starts_uppercase(&name);
         let decl = self.decl_mut(id);
         decl.is_exported = exported;
@@ -430,7 +481,7 @@ impl<'a, 't> Extractor<'a, 't> {
             .collect();
         for name in names {
             let exported = starts_uppercase(&name);
-            let id = self.push_decl(name, ItemKind::Constant, None);
+            let id = self.push_decl(Some(node_line(node)), name, ItemKind::Constant, None);
             let decl = self.decl_mut(id);
             decl.is_exported = exported;
             decl.type_annotation = ty.clone();
@@ -914,12 +965,14 @@ impl<'a, 't> Extractor<'a, 't> {
                 [] => params.push(ParamDecl {
                     name: "_".to_owned(),
                     ty,
+                    optional: false,
                 }),
                 names => {
                     for name in names {
                         params.push(ParamDecl {
                             name: name.clone(),
                             ty: ty.clone(),
+                            optional: false,
                         });
                     }
                 }

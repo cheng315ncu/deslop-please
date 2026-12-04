@@ -11,6 +11,7 @@
 mod body;
 mod syntax;
 
+use crate::treesitter::summary::ContractKind;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
@@ -165,6 +166,7 @@ struct Nodes<'t> {
     modules: Vec<Node<'t>>,
     decls: Vec<(DeclKind, Node<'t>)>,
     imports: Vec<Node<'t>>,
+    macros: Vec<Node<'t>>,
     locals: Vec<Node<'t>>,
     refs: Vec<RefSite<'t>>,
     computes: Vec<Node<'t>>,
@@ -194,6 +196,7 @@ impl<'t> Nodes<'t> {
                 "decl.field" => self.decls.push((DeclKind::Field, node)),
                 "decl.tuple_fields" => self.decls.push((DeclKind::TupleFields, node)),
                 "import" => self.imports.push(node),
+                "macro" => self.macros.push(node),
                 "local" => self.locals.push(node),
                 "ref.type" => self.refs.push(RefSite::Type(node)),
                 "ref.type_path" => self.refs.push(RefSite::TypePath(node)),
@@ -255,6 +258,7 @@ impl Extractor<'_> {
         self.register_modules(&nodes.modules);
         self.scope.finalize();
         let functions = self.register_decls(&nodes.decls);
+        self.macro_impls(&nodes.macros);
         self.scope.finalize();
         self.collect_locals(&nodes.locals);
         self.emit_imports(&nodes.imports);
@@ -297,6 +301,52 @@ impl Extractor<'_> {
         self.summary.refs.sort_by_key(|reference| reference.line);
         self.summary
     }
+}
+
+/// The leaves under `node`, in source order.
+fn leaf_tokens<'t>(node: Node<'t>, out: &mut Vec<Node<'t>>) {
+    if node.child_count() == 0 {
+        out.push(node);
+        return;
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        leaf_tokens(child, out);
+    }
+}
+
+/// The trait path and target of the tokens after `impl` in a macro template,
+/// when they read `[<..>] Trait for Target`.
+fn template_impl(tokens: &[&str]) -> Option<(Vec<String>, String)> {
+    let mut rest = tokens;
+    if rest.first() == Some(&"<") {
+        let mut depth = 0usize;
+        let close = rest.iter().position(|&token| {
+            match token {
+                "<" => depth += 1,
+                ">" => depth = depth.saturating_sub(1),
+                ">>" => depth = depth.saturating_sub(2),
+                _ => {}
+            }
+            depth == 0
+        })?;
+        rest = &rest[close + 1..];
+    }
+    let split = rest
+        .iter()
+        .take_while(|&&token| !matches!(token, "{" | ";" | "where"))
+        .position(|&token| token == "for")?;
+    let trait_path: Vec<String> = rest[..split]
+        .iter()
+        .take_while(|&&token| token != "<")
+        .filter(|&&token| token != "::")
+        .map(|&token| token.to_owned())
+        .collect();
+    let target = rest
+        .get(split + 1..)?
+        .iter()
+        .find(|&&token| token != "&" && token != "::")?;
+    (!trait_path.is_empty()).then(|| (trait_path, (*target).to_owned()))
 }
 
 /// The AST node an outer `#[..]` attribute attaches to: the first following
@@ -417,6 +467,10 @@ impl Extractor<'_> {
             let mut item = self.item(kind, node, name);
             item.is_test = is_test;
             let mut function = None;
+            if node.kind() == "trait_item" {
+                item.contract = Some(ContractKind::Nominal);
+                item.contract_public = self.publicly_reachable(node);
+            }
             match kind {
                 DeclKind::Function => {
                     let (params, takes_self, shared, by_value) = self.signature_parts(node);
@@ -437,6 +491,16 @@ impl Extractor<'_> {
                         .unwrap_or_default();
                     item.trait_impl = node.child_by_field_name("trait").is_some();
                     item.impl_target = target;
+                    item.type_params = node
+                        .child_by_field_name("type_parameters")
+                        .into_iter()
+                        .flat_map(|params| {
+                            let mut cursor = params.walk();
+                            params.named_children(&mut cursor).collect::<Vec<_>>()
+                        })
+                        .filter_map(|param| param.child_by_field_name("name"))
+                        .map(|name| self.text(name).to_owned())
+                        .collect();
                     item.impl_trait = self.type_child(node, "trait");
                 }
                 DeclKind::Field | DeclKind::Constant | DeclKind::Type => {
@@ -464,6 +528,65 @@ impl Extractor<'_> {
             }
         }
         functions
+    }
+
+    /// Whether an item is `pub` and so is every inline module around it.
+    fn publicly_reachable(&self, node: Node<'_>) -> bool {
+        let public = |node: Node<'_>| {
+            let mut cursor = node.walk();
+            node.named_children(&mut cursor)
+                .any(|child| child.kind() == "visibility_modifier" && self.text(child) == "pub")
+        };
+        let mut ancestor = node.parent();
+        while let Some(module) = ancestor {
+            if module.kind() == "mod_item" && !public(module) {
+                return false;
+            }
+            ancestor = module.parent();
+        }
+        public(node)
+    }
+
+    /// Trait impls written in a `macro_rules!` template, as `impl` items: one
+    /// for a `$type` metavariable stands for every type the macro is invoked
+    /// with, as a blanket impl does.
+    fn macro_impls(&mut self, macros: &[Node<'_>]) {
+        for &node in macros {
+            if self.scope.is_skipped_at(node.start_byte()) || !self.built(node) {
+                continue;
+            }
+            let mut cursor = node.walk();
+            let rules: Vec<Node<'_>> = node.named_children(&mut cursor).collect();
+            for body in rules
+                .into_iter()
+                .filter_map(|rule| rule.child_by_field_name("right"))
+            {
+                let mut tokens = Vec::new();
+                leaf_tokens(body, &mut tokens);
+                let tokens: Vec<String> = tokens
+                    .into_iter()
+                    .map(|token| self.text(token).to_owned())
+                    .collect();
+                let tokens: Vec<&str> = tokens.iter().map(String::as_str).collect();
+                for (start, _) in tokens
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, token)| **token == "impl")
+                {
+                    let Some((trait_path, target)) = template_impl(&tokens[start + 1..]) else {
+                        continue;
+                    };
+                    let mut item = self.item(DeclKind::Impl, node, target.clone());
+                    item.trait_impl = true;
+                    item.impl_trait = Some(TypeExpr::from_path(trait_path));
+                    item.impl_target = Some(TypeExpr::simple(target.clone()));
+                    if target.starts_with('$') {
+                        item.type_params = vec![target];
+                    }
+                    self.push_decl(item);
+                }
+            }
+        }
     }
 
     fn push_decl(&mut self, mut item: ItemDecl) -> LocalDeclId {
@@ -497,6 +620,7 @@ impl Extractor<'_> {
             _ => None,
         };
         ItemDecl {
+            line: Some(self.line(node)),
             local_id: LocalDeclId(0),
             scope: self.scope.module_at(range.start),
             name,
@@ -504,6 +628,11 @@ impl Extractor<'_> {
             parent_decl,
             impl_target: None,
             impl_trait: None,
+            contract: None,
+            contract_public: false,
+            bases: Vec::new(),
+            type_params: Vec::new(),
+            abstract_method: false,
             is_exported: self.is_exported(node),
             is_default_export: false,
             trait_impl: false,
@@ -603,7 +732,11 @@ impl Extractor<'_> {
                                 .as_ref()
                                 .is_none_or(|ty| !ty.is_shared_ref && !ty.is_mut_ref);
                         } else {
-                            params.push(ParamDecl { name, ty });
+                            params.push(ParamDecl {
+                                name,
+                                ty,
+                                optional: false,
+                            });
                         }
                     }
                     _ => {}
