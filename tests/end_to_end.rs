@@ -1230,3 +1230,32 @@ fn the_repository_passes_its_own_checks() {
     let result = run_without_path(Path::new(env!("CARGO_MANIFEST_DIR")), &["--json"]);
     assert_eq!(result.code, Some(0), "{}", result.stdout);
 }
+
+#[test]
+fn clock_and_junk_drawer_coexist_in_cli_and_sarif() {
+    let workspace = workspace("junk_drawer", None, "clock-and-junk-drawer");
+    write(
+        &workspace,
+        "tests/clock.rs",
+        "#[test]\nfn waits() { std::thread::sleep(std::time::Duration::from_millis(1)); }\n",
+    );
+    let help = run(&workspace, &["--help"]);
+    for lint in ["time-in-test", "junk-drawer"] {
+        assert!(help.stdout.contains(lint));
+    }
+    let result = run(&workspace, &["--sarif"]);
+    assert_eq!(result.code, Some(1), "{}", result.stderr);
+    let json: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let rules = json["runs"][0]["tool"]["driver"]["rules"]
+        .as_array()
+        .unwrap();
+    let results = json["runs"][0]["results"].as_array().unwrap();
+    for lint in ["time-in-test", "junk-drawer"] {
+        assert!(rules.iter().any(|rule| rule["id"] == lint));
+        assert!(results.iter().any(|result| result["ruleId"] == lint));
+    }
+    let allow = workspace.join("both.allow");
+    let allow = allow.to_str().unwrap();
+    assert_eq!(run(&workspace, &["--update-allow", allow]).code, Some(0));
+    assert_eq!(run(&workspace, &["--allow", allow]).code, Some(0));
+}
