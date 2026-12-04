@@ -71,6 +71,7 @@ pub(crate) fn extract(
         export_aliases: Vec::new(),
         decls: Vec::new(),
         refs: Vec::new(),
+        hollow_tests: Default::default(),
     };
     let Some(tree) = parse_rust(source) else {
         return summary;
@@ -261,6 +262,17 @@ impl Extractor<'_> {
         self.emit_refs(&nodes.refs);
         self.emit_computes(&nodes.computes);
         self.emit_bodies(&functions);
+        self.summary
+            .hollow_tests
+            .extend(crate::treesitter::lang::hollow_test::scan(
+                root,
+                self.source,
+                self.summary.language,
+                self.summary.is_test,
+                &self.scope,
+                self.offset,
+                self.line_offset,
+            ));
     }
 
     /// Record skipped and test spans from outer `#[cfg(..)]` / `#[test]`

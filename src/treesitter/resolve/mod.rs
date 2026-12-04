@@ -22,7 +22,9 @@ mod tests;
 
 use std::collections::{HashMap, HashSet};
 
-use crate::model::{ClockUse, File, Item, ItemId, Model, NodeId, Reference, Tree, Wrapper};
+use crate::model::{
+    ClockUse, File, FileId, Item, ItemId, Language, Model, NodeId, Reference, Tree, Wrapper,
+};
 use crate::treesitter::lang::{LanguageFrontend, WorkspaceLayout};
 use crate::treesitter::summary::{AccessMode, FileSummary, LocalDeclId, ModuleScope, TypeExpr};
 
@@ -127,7 +129,39 @@ impl Resolver {
         resolver.resolve_references(&summaries);
         resolver.detect_wrappers(&summaries);
         resolver.mark_escaping_fields(&summaries);
+        // A test that hands an observed value to a helper defined in another
+        // file is checked when any file defines an asserting helper by that name.
+        let assertion_helpers: HashSet<(Language, &str)> = summaries
+            .iter()
+            .flat_map(|summary| {
+                summary
+                    .hollow_tests
+                    .assertion_helpers
+                    .iter()
+                    .map(|name| (summary.language, name.as_str()))
+            })
+            .collect();
+        let mut hollow_test_sites = Vec::new();
+        for (index, summary) in summaries.iter().enumerate() {
+            let file = &resolver.files[index];
+            hollow_test_sites.extend(
+                summary
+                    .hollow_tests
+                    .sites
+                    .iter()
+                    .filter(|(_, _, deferred)| {
+                        !deferred.iter().any(|name| {
+                            assertion_helpers.contains(&(summary.language, name.as_str()))
+                        })
+                    })
+                    .map(|(scope, site, _)| {
+                        let owner = file.scopes.get(scope).copied().unwrap_or(file.entry.module);
+                        (FileId::new(index), owner, site.clone())
+                    }),
+            );
+        }
         Model {
+            hollow_test_sites,
             tree: resolver.tree,
             files: resolver
                 .files

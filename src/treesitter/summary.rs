@@ -47,6 +47,24 @@ pub struct FileSummary {
     pub export_aliases: Vec<(String, String)>,
     pub decls: Vec<ItemDecl>,
     pub refs: Vec<RawRef>,
+    pub hollow_tests: HollowTests,
+}
+
+/// What the `hollow-test` scan of one file found.
+#[derive(Debug, Clone, Default)]
+pub struct HollowTests {
+    /// Tests with no assertion, each with the functions defined elsewhere that
+    /// it passed an observed value to: one of them may assert for it.
+    pub sites: Vec<(ModuleScope, crate::model::CodeSite, Vec<String>)>,
+    /// Functions that assert on their parameters, by name.
+    pub assertion_helpers: Vec<String>,
+}
+
+impl HollowTests {
+    pub fn extend(&mut self, other: Self) {
+        self.sites.extend(other.sites);
+        self.assertion_helpers.extend(other.assertion_helpers);
+    }
 }
 
 #[derive(Debug, Clone)]

@@ -335,15 +335,16 @@ mod tests {
             leak.notes
         );
 
-        // Test code is analysed but never counted.
+        // The production rules exclude test code.
         let files: BTreeSet<&str> = diagnostics
             .iter()
+            .filter(|diagnostic| diagnostic.lint != Lint::HollowTest)
             .filter_map(|diagnostic| diagnostic.location.as_ref())
             .map(|location| location.file.as_str())
             .collect();
         assert!(
             files.iter().all(|file| !file.starts_with("tests/")),
-            "test files raise no diagnostics: {files:?}"
+            "test files raise no production diagnostics: {files:?}"
         );
         let test_file = model
             .files

@@ -93,6 +93,9 @@ Deep modules hide the details from you and your agents, so you only need to care
 A test that sleeps or reads the clock is guessing at a timing the interface doesn't tell it.
 
 ![time-in-test: before, the test drains starts its work and sleeps 100 ms, hoping the work is done; after, it joins the thread the work runs on and waits exactly as long as the work takes](docs/time-in-test.svg)
+### hollow-test
+
+A test should check behavior it actually exercises. For example, calling `total(3)` and asserting `true` passes even if `total` returns the wrong value. Assert the result instead, as in `assert_eq!(total(3), 4)`. Recognized test assertions may also check a production error or a mock that production code uses.
 
 ## License
 

@@ -62,6 +62,7 @@ fn empty_summary(file: &DiscoveredFile, lines: usize) -> FileSummary {
         export_aliases: Vec::new(),
         decls: Vec::new(),
         refs: Vec::new(),
+        hollow_tests: Default::default(),
     }
 }
 
@@ -136,6 +137,15 @@ pub(super) fn summarize(file: &DiscoveredFile, source: &str) -> FileSummary {
     extractor.index.finalize();
     extractor.references_and_facts(&matches);
     extractor.finish_bodies();
+    extractor.summary.hollow_tests = crate::treesitter::lang::hollow_test::scan(
+        tree.root_node(),
+        source,
+        extractor.summary.language,
+        extractor.summary.is_test,
+        &extractor.index,
+        0,
+        0,
+    );
     let Extractor {
         mut summary,
         mut refs,
