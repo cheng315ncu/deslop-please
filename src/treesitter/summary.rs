@@ -47,6 +47,7 @@ pub struct FileSummary {
     pub export_aliases: Vec<(String, String)>,
     pub decls: Vec<ItemDecl>,
     pub refs: Vec<RawRef>,
+    pub swallowed_error_sites: Vec<(ModuleScope, crate::model::CodeSite)>,
 }
 
 #[derive(Debug, Clone)]

@@ -1153,3 +1153,177 @@ fn outside_a_workspace_or_with_a_missing_language_reports_error() {
         unknown.stderr
     );
 }
+
+#[test]
+fn swallowed_error_reports_each_frontend_and_preserves_allow_keys() {
+    let family = "swallowed_error";
+    let base = workspace(family, None, family);
+    let result = run_without_path(&base, &["--json"]);
+    assert_eq!(result.code, Some(1), "{}", result.stderr);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let findings = report["diagnostics"].as_array().unwrap();
+    let expected = [
+        ("src/lib.rs", 2, "bad::discard"),
+        ("go_case/failure.go", 6, "Bad::discard"),
+        ("sample_python/failure.py", 4, "bad::handler"),
+        ("web/failure.ts", 2, "bad::handler"),
+    ];
+    assert_eq!(findings.len(), expected.len(), "{findings:#?}");
+    for (file, line, subject) in expected {
+        assert!(
+            findings.iter().any(|d| d["lint"] == "swallowed-error"
+                && d["file"] == file
+                && d["line"] == line
+                && d["key"] == format!("{file}::{subject}")),
+            "{findings:#?}"
+        );
+    }
+
+    let result = run(&base, &["sample_rust"]);
+    assert_eq!(result.code, Some(1));
+    assert_eq!(result.stdout.matches("error[swallowed-error]").count(), 1);
+
+    let result = run(&base, &["--sarif"]);
+    assert_eq!(result.code, Some(1));
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    assert_eq!(
+        report["runs"][0]["tool"]["driver"]["rules"][6]["id"],
+        "swallowed-error"
+    );
+    assert!(
+        report["runs"][0]["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|d| d["ruleId"] == "swallowed-error" && d["ruleIndex"] == 6)
+    );
+
+    assert_eq!(variant_keys(family, Some("shifted")), keys(&base));
+    assert!(variant_keys(family, Some("fixed")).is_empty());
+}
+
+/// The exit code of a run on `variant` of `family`, and each `lint`
+/// diagnostic it reports as `(file, line, key)`, sorted.
+fn lint_findings(
+    family: &str,
+    variant: &str,
+    lint: &str,
+) -> (Option<i32>, Vec<(String, u64, String)>) {
+    let copy = workspace(
+        family,
+        Some(variant),
+        &format!("findings-{family}-{variant}"),
+    );
+    let result = run_without_path(&copy, &["--json"]);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let mut findings: Vec<(String, u64, String)> = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["lint"] == lint)
+        .map(|d| {
+            (
+                d["file"].as_str().unwrap().to_owned(),
+                d["line"].as_u64().unwrap(),
+                d["key"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    findings.sort();
+    (result.code, findings)
+}
+
+/// `(file, line, key)` of an expected diagnostic, its key being `file::subject`.
+fn finding(file: &str, line: u64, subject: &str) -> (String, u64, String) {
+    (file.to_owned(), line, format!("{file}::{subject}"))
+}
+
+#[test]
+fn the_repository_passes_its_own_checks() {
+    let result = run_without_path(Path::new(env!("CARGO_MANIFEST_DIR")), &["--json"]);
+    assert_eq!(result.code, Some(0), "{}", result.stdout);
+}
+
+#[test]
+fn go_fmt_fprint_to_a_writer_or_stderr_is_not_a_swallowed_error() {
+    let found = lint_findings("swallowed_error_cases", "go_fprint", "swallowed-error");
+    assert_eq!(found, (Some(0), Vec::new()));
+}
+
+#[test]
+fn narrow_python_not_found_suppression_is_not_a_swallowed_error() {
+    let found = lint_findings(
+        "swallowed_error_cases",
+        "python_not_found",
+        "swallowed-error",
+    );
+    assert_eq!(found, (Some(0), Vec::new()));
+}
+
+#[test]
+fn a_same_named_function_in_another_rust_module_is_not_a_fallible_call() {
+    let found = lint_findings(
+        "swallowed_error_cases",
+        "rust_shadowed_name",
+        "swallowed-error",
+    );
+    assert_eq!(found, (Some(0), Vec::new()));
+}
+
+#[test]
+fn discarded_method_results_are_swallowed_errors() {
+    let cases = [
+        (
+            "rust_method_discard",
+            vec![
+                finding("src/lib.rs", 11, "Store::close::discard"),
+                finding("src/lib.rs", 15, "Store::flush::discard"),
+            ],
+        ),
+        (
+            "go_method_discard",
+            vec![finding("go_case/store.go", 10, "Close::discard")],
+        ),
+    ];
+    for (variant, expected) in cases {
+        let found = lint_findings("swallowed_error_cases", variant, "swallowed-error");
+        assert_eq!(found, (Some(1), expected), "{variant}");
+    }
+}
+
+#[test]
+fn log_only_handlers_through_a_logger_imported_macro_or_print_are_swallowed_errors() {
+    let found = lint_findings("swallowed_error_cases", "log_only", "swallowed-error");
+    let mut expected = vec![
+        finding("src/lib.rs", 5, "cleanup::handler"),
+        finding("go_case/parse.go", 10, "Check::handler"),
+        finding("sample_python/parse.py", 9, "check::handler"),
+    ];
+    expected.sort();
+    assert_eq!(found, (Some(1), expected));
+}
+
+#[test]
+fn a_catch_given_a_logger_reference_is_a_swallowed_error() {
+    let found = lint_findings(
+        "swallowed_error_cases",
+        "catch_logger_reference",
+        "swallowed-error",
+    );
+    assert_eq!(
+        found,
+        (Some(1), vec![finding("web/save.ts", 2, "save::handler")])
+    );
+}
+
+#[test]
+fn a_go_error_branch_returning_a_nil_error_is_a_swallowed_error() {
+    let found = lint_findings("swallowed_error_cases", "go_nil_error", "swallowed-error");
+    assert_eq!(
+        found,
+        (
+            Some(1),
+            vec![finding("go_case/check.go", 7, "Check::handler")]
+        )
+    );
+}

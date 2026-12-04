@@ -94,6 +94,10 @@ A test that sleeps or reads the clock is guessing at a timing the interface does
 
 ![time-in-test: before, the test drains starts its work and sleeps 100 ms, hoping the work is done; after, it joins the thread the work runs on and waits exactly as long as the work takes](docs/time-in-test.svg)
 
+### swallowed-error
+
+A fallible operation loses its error when it is assigned to a discard pattern, or when its handler only logs or exits. For example, `let _ = text.parse::<u32>();` discards the parse error. Return the error with `?` or handle it where you have enough context to recover.
+
 ## License
 
 MIT

@@ -3,6 +3,7 @@
 pub mod go;
 pub mod python;
 pub mod rust;
+mod swallowed_error;
 pub mod typescript;
 
 use std::collections::{HashMap, HashSet};
