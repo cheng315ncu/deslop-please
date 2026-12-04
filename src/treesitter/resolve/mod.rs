@@ -167,10 +167,12 @@ impl Resolver {
         let mut swallowed_error_sites = Vec::new();
         for (index, summary) in summaries.iter().enumerate() {
             let file = &resolver.files[index];
-            swallowed_error_sites.extend(summary.swallowed_error_sites.iter().map(|(scope, site)| {
-                let owner = file.scopes.get(scope).copied().unwrap_or(file.entry.module);
-                (FileId::new(index), owner, site.clone())
-            }));
+            swallowed_error_sites.extend(summary.swallowed_error_sites.iter().map(
+                |(scope, site)| {
+                    let owner = file.scopes.get(scope).copied().unwrap_or(file.entry.module);
+                    (FileId::new(index), owner, site.clone())
+                },
+            ));
         }
         let parameter_forwards = resolver.parameter_forwards(&summaries);
         let mut silent_fallback_sites = Vec::new();

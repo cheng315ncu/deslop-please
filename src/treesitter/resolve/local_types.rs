@@ -325,7 +325,11 @@ impl Resolver {
         self.resolve_type_expr_with_self(scope.module, &TypeExpr::from_path(path.to_vec()), None)
     }
 
-    pub(super) fn resolve_path_in_env(&self, scope: Scope<'_>, segments: &[String]) -> Option<ItemId> {
+    pub(super) fn resolve_path_in_env(
+        &self,
+        scope: Scope<'_>,
+        segments: &[String],
+    ) -> Option<ItemId> {
         if let [first, member] = segments
             && first == "Self"
         {

@@ -579,7 +579,7 @@ impl Resolver {
                 self.items[item.index()].implements = decl
                     .impl_trait
                     .as_ref()
-                    .and_then(|ty| self.resolve_type_expr(module, ty));
+                    .and_then(|ty| self.resolve_type_expr_with_self(module, ty, None));
                 let target = resolved_target.filter(|&target| {
                     // Only attach an `impl` block to a type defined in the same
                     // package, so cross-crate trait impls (`impl LocalTrait for
@@ -743,7 +743,7 @@ impl Resolver {
                 let resolved = decl
                     .bases
                     .iter()
-                    .filter_map(|base| self.resolve_type_expr(module, base))
+                    .filter_map(|base| self.resolve_type_expr_with_self(module, base, None))
                     .filter(|&base| base != item)
                     .collect();
                 bases.insert(item, resolved);

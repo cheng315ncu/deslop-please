@@ -264,7 +264,6 @@ impl<'a, 't> Extractor<'a, 't> {
             signature: None,
             making: None,
             body_summary: None,
-            bases: Vec::new(),
         });
         id
     }

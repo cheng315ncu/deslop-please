@@ -110,7 +110,6 @@ fn decl(local: u32, name: &str, kind: ItemKind) -> ItemDecl {
         signature: None,
         making: None,
         body_summary: None,
-        bases: Vec::new(),
     }
 }
 

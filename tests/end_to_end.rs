@@ -3100,3 +3100,6 @@ fn the_repository_passes_its_own_check() {
     let reported = run(repository, &["--json"]);
     assert_eq!(reported.code, Some(0), "{}", reported.stdout);
 }
+
+const CONTRACT: &str = "speculative-abstraction";
+const WRAPPER: &str = "thin-wrapper";

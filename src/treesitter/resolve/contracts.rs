@@ -48,7 +48,9 @@ impl Resolver {
                         facts.bases = decl
                             .bases
                             .iter()
-                            .filter_map(|ty| self.resolve_type_expr(resolved.owner, ty))
+                            .filter_map(|ty| {
+                                self.resolve_type_expr_with_self(resolved.owner, ty, None)
+                            })
                             .collect();
                     }
                     ItemKind::Function | ItemKind::Constant => {
@@ -64,11 +66,9 @@ impl Resolver {
                             }
                         } else {
                             // A value annotated with the contract it implements inline.
-                            for contract in decl
-                                .bases
-                                .iter()
-                                .filter_map(|ty| self.resolve_type_expr(resolved.owner, ty))
-                            {
+                            for contract in decl.bases.iter().filter_map(|ty| {
+                                self.resolve_type_expr_with_self(resolved.owner, ty, None)
+                            }) {
                                 explicit.entry(contract).or_default().found.insert(item);
                             }
                         }
@@ -77,11 +77,9 @@ impl Resolver {
                         // Each `impl` block is one implementation, whether or not
                         // its target is a workspace type: `impl Weight for u32`,
                         // `impl Rate for &Local` and `impl Convert<u64> for Meters`.
-                        if let Some(contract) = decl
-                            .impl_trait
-                            .as_ref()
-                            .and_then(|ty| self.resolve_type_expr(resolved.owner, ty))
-                        {
+                        if let Some(contract) = decl.impl_trait.as_ref().and_then(|ty| {
+                            self.resolve_type_expr_with_self(resolved.owner, ty, None)
+                        }) {
                             let implementations = explicit.entry(contract).or_default();
                             implementations.found.insert(item);
                             implementations.unbounded |= is_blanket(decl);

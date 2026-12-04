@@ -77,40 +77,6 @@ impl HollowTests {
     }
 }
 
-impl FileSummary {
-    pub fn push_decl(
-        &mut self,
-        name: String,
-        kind: ItemKind,
-        parent: Option<LocalDeclId>,
-    ) -> LocalDeclId {
-        let id =
-            LocalDeclId(u32::try_from(self.decls.len()).expect("fewer than 2^32 declarations"));
-        self.decls.push(ItemDecl {
-            local_id: id,
-            scope: ModuleScope::FileRoot,
-            name,
-            kind,
-            parent_decl: parent,
-            impl_target: None,
-            impl_trait: None,
-            is_exported: false,
-            is_default_export: false,
-            trait_impl: false,
-            takes_self: false,
-            self_is_shared_ref: false,
-            holds_nothing: false,
-            is_test: self.is_test,
-            clock_paused: false,
-            type_annotation: None,
-            signature: None,
-            making: None,
-            body_summary: None,
-        });
-        id
-    }
-}
-
 #[derive(Debug, Clone)]
 pub struct RawImport {
     pub scope: ModuleScope,
@@ -256,8 +222,6 @@ pub struct ItemDecl {
     pub making: Option<Making>,
     /// Body analysis summary for `Function`.
     pub body_summary: Option<FunctionBodySummary>,
-    /// For a class: the classes it extends and the interfaces it implements.
-    pub bases: Vec<TypeExpr>,
 }
 
 /// The return paths of a Go function that might construct a package type.

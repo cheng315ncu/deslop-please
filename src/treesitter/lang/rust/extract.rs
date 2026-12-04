@@ -102,12 +102,18 @@ pub(crate) fn extract(
     extractor.summary.boolean_signatures =
         crate::treesitter::lang::boolean_trap::collect(tree.root_node(), source, file.language)
             .into_iter()
-            .map(|(_, fact)| (ModuleScope::FileRoot, fact))
+            .filter(|(byte, _)| {
+                !extractor.scope.is_test_at(*byte) && !extractor.scope.is_skipped_at(*byte)
+            })
+            .map(|(byte, fact)| (extractor.scope.module_at(byte), fact))
             .collect();
     extractor.summary.parrot_comments =
         crate::treesitter::lang::parrot_comment::collect(tree.root_node(), source, file.language)
             .into_iter()
-            .map(|(_, fact)| (ModuleScope::FileRoot, fact))
+            .filter(|(byte, _)| {
+                !extractor.scope.is_test_at(*byte) && !extractor.scope.is_skipped_at(*byte)
+            })
+            .map(|(byte, fact)| (extractor.scope.module_at(byte), fact))
             .collect();
     extractor.summary.structural_bodies =
         crate::treesitter::lang::structural_clone::collect(tree.root_node(), source, file.language)
@@ -300,7 +306,7 @@ impl Extractor<'_> {
                 self.offset,
                 self.line_offset,
             ));
-    self.summary
+        self.summary
             .silent_fallback_sites
             .extend(crate::treesitter::lang::silent_fallback::scan(
                 root,
@@ -311,7 +317,7 @@ impl Extractor<'_> {
                 self.offset,
                 self.line_offset,
             ));
-    self.summary
+        self.summary
             .swallowed_error_sites
             .extend(crate::treesitter::lang::swallowed_error::scan(
                 root,
@@ -697,7 +703,6 @@ impl Extractor<'_> {
             signature: None,
             making: None,
             body_summary: None,
-            bases: Vec::new(),
         }
     }
 

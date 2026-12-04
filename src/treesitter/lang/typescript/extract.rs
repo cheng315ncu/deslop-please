@@ -4,7 +4,7 @@
 //! declarations become `ItemDecl`s, and `ScopeIndex` supplies the enclosing
 //! holder and parent for every reference and function-body fact.
 
-use crate::treesitter::summary::{ContractKind, TypeExpr};
+use crate::treesitter::summary::ContractKind;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::LazyLock;
@@ -292,7 +292,6 @@ impl<'a, 't> Extractor<'a, 't> {
             signature: None,
             making: None,
             body_summary: None,
-            bases: Vec::new(),
         });
         id
     }
@@ -476,7 +475,6 @@ impl<'a, 't> Extractor<'a, 't> {
             ItemKind::Type,
             None,
         );
-        let bases = self.bases(node);
         let decl = self.decl_mut(id);
         decl.is_exported = true;
         decl.is_default_export = true;
@@ -537,11 +535,11 @@ impl<'a, 't> Extractor<'a, 't> {
     /// A field holding a function, as `get = () => this.items`: a method.
     fn function_field(&mut self, node: Node<'t>, name: Node, value: Node<'t>, parent: LocalDeclId) {
         let is_static = has_token(node, "static");
+        let signature = self.signature_of(value);
         let visible = name.kind() != "private_property_identifier"
             && !named_children(node).into_iter().any(|child| {
                 child.kind() == "accessibility_modifier" && self.text(child) != "public"
             });
-        let signature = self.signature_of(value);
         let id = self.push_decl(
             Some(node_line(node)),
             self.syntax.property_name(name),
@@ -670,10 +668,6 @@ impl<'a, 't> Extractor<'a, 't> {
             ItemKind::Function,
             Some(parent),
         );
-        let visible = name.kind() != "private_property_identifier"
-            && !named_children(node).into_iter().any(|child| {
-                child.kind() == "accessibility_modifier" && self.text(child) != "public"
-            });
         let decl = self.decl_mut(id);
         decl.is_exported = visible;
         decl.takes_self = !flags.is_static;
