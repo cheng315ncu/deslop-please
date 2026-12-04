@@ -206,7 +206,7 @@ fn sarif_output_reports_diagnostics() {
     assert_eq!(run_obj["tool"]["driver"]["name"], TOOL);
     assert_eq!(
         run_obj["tool"]["driver"]["rules"].as_array().unwrap().len(),
-        7
+        8
     );
     assert_eq!(run_obj["results"], serde_json::json!([]));
 
@@ -1187,7 +1187,7 @@ fn swallowed_error_reports_each_frontend_and_preserves_allow_keys() {
     assert_eq!(result.code, Some(1));
     let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
     assert_eq!(
-        report["runs"][0]["tool"]["driver"]["rules"][6]["id"],
+        report["runs"][0]["tool"]["driver"]["rules"][7]["id"],
         "swallowed-error"
     );
     assert!(
@@ -1195,7 +1195,7 @@ fn swallowed_error_reports_each_frontend_and_preserves_allow_keys() {
             .as_array()
             .unwrap()
             .iter()
-            .all(|d| d["ruleId"] == "swallowed-error" && d["ruleIndex"] == 6)
+            .all(|d| d["ruleId"] == "swallowed-error" && d["ruleIndex"] == 7)
     );
 
     assert_eq!(variant_keys(family, Some("shifted")), keys(&base));
