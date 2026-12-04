@@ -1657,3 +1657,224 @@ fn a_go_method_naming_its_receiver_type_can_still_envy_another_type() {
         .collect();
     assert_eq!(keys, ["example.com/demo/app::Report::Sum"]);
 }
+
+#[test]
+fn hollow_test_reports_each_frontend_and_preserves_allow_keys() {
+    let family = "hollow_test";
+    let base = workspace(family, None, family);
+    let result = run_without_path(&base, &["--json"]);
+    assert_eq!(result.code, Some(1), "{}", result.stderr);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let findings = report["diagnostics"].as_array().unwrap();
+    let expected = [
+        ("src/lib.rs", 10, "tests::tautological_total"),
+        ("go_case/compute_test.go", 5, "TestIgnoresTotal"),
+        (
+            "sample_python/test_compute.py",
+            7,
+            "Cases::test_compares_local_data",
+        ),
+        ("web/compute.test.ts", 5, "asserts a canned response"),
+    ];
+    assert_eq!(findings.len(), expected.len(), "{findings:#?}");
+    for (file, line, subject) in expected {
+        assert!(
+            findings.iter().any(|d| d["lint"] == "hollow-test"
+                && d["file"] == file
+                && d["line"] == line
+                && d["key"] == format!("{file}::{subject}")),
+            "{findings:#?}"
+        );
+    }
+
+    let result = run(&base, &["sample_rust"]);
+    assert_eq!(result.code, Some(1));
+    assert_eq!(result.stdout.matches("error[hollow-test]").count(), 1);
+
+    let result = run(&base, &["--sarif"]);
+    assert_eq!(result.code, Some(1));
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    assert_eq!(
+        report["runs"][0]["tool"]["driver"]["rules"][7]["id"],
+        "hollow-test"
+    );
+    assert!(
+        report["runs"][0]["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|d| d["ruleId"] == "hollow-test" && d["ruleIndex"] == 7)
+    );
+
+    assert_eq!(variant_keys(family, Some("shifted")), keys(&base));
+    assert!(variant_keys(family, Some("fixed")).is_empty());
+}
+
+fn hollow_keys(variant: &str) -> Vec<String> {
+    let test = format!("hollow_test_probes-{variant}");
+    let probe = workspace("hollow_test_probes", Some(variant), &test);
+    let result = run_without_path(&probe, &["--json"]);
+    let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["lint"] == "hollow-test")
+        .map(|d| d["key"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn hollow_variants(variants: &[&str]) -> Vec<(String, Vec<String>)> {
+    variants
+        .iter()
+        .map(|variant| (variant.to_string(), hollow_keys(variant)))
+        .filter(|(_, keys)| !keys.is_empty())
+        .collect()
+}
+
+#[test]
+fn hollow_test_probe_base_without_tests_is_clean() {
+    let base = workspace("hollow_test_probes", None, "hollow_test_probes-base");
+    let result = run_without_path(&base, &["--json"]);
+    assert_eq!(result.code, Some(0), "{}", result.stdout);
+}
+
+#[test]
+fn a_chained_expect_matcher_counts_as_an_assertion() {
+    assert_eq!(hollow_keys("chained_expect"), Vec::<String>::new());
+}
+
+#[test]
+fn testify_assertions_count_as_assertions() {
+    assert_eq!(hollow_keys("testify"), Vec::<String>::new());
+}
+
+#[test]
+fn pytest_raises_counts_as_an_expected_error_check() {
+    assert_eq!(hollow_keys("pytest_raises"), Vec::<String>::new());
+}
+
+#[test]
+fn a_helper_asserting_on_its_parameter_verifies_the_production_value() {
+    let hollow = hollow_variants(&[
+        "rust_local_helper",
+        "rust_common_helper",
+        "go_helper",
+        "python_local_helper",
+        "python_imported_helper",
+    ]);
+    assert!(hollow.is_empty(), "{hollow:#?}");
+}
+
+#[test]
+fn a_django_test_client_response_is_production_behavior() {
+    assert_eq!(hollow_keys("django_client"), Vec::<String>::new());
+}
+
+#[test]
+fn a_patched_mock_parameter_is_verified_after_production_code_uses_it() {
+    assert_eq!(hollow_keys("patched_mock"), Vec::<String>::new());
+}
+
+#[test]
+fn snapshot_and_property_assertion_macros_count_as_assertions() {
+    assert_eq!(hollow_keys("assertion_macros"), Vec::<String>::new());
+}
+
+#[test]
+fn a_go_failure_guarded_by_switch_or_early_return_counts_as_an_assertion() {
+    assert_eq!(hollow_keys("go_control_flow"), Vec::<String>::new());
+}
+
+#[test]
+fn a_directly_invoked_vi_fn_mock_is_hollow() {
+    assert_eq!(
+        hollow_keys("direct_mock"),
+        ["web/mock.test.ts::direct mock invoke"]
+    );
+}
+
+#[test]
+fn tests_registered_by_each_concurrent_rstest_or_camel_case_are_checked() {
+    let variants = [
+        "test_each",
+        "it_concurrent",
+        "rstest",
+        "unittest_camel_case",
+    ];
+    let missed: Vec<&str> = variants
+        .into_iter()
+        .filter(|variant| hollow_keys(variant).len() != 1)
+        .collect();
+    assert!(missed.is_empty(), "no hollow test found in {missed:?}");
+}
+
+#[test]
+fn a_hollow_test_keeps_its_key_when_its_module_moves() {
+    let keys_by_module = |variant: &str| {
+        let test = format!("hollow_test_probes-{variant}");
+        let probe = workspace("hollow_test_probes", Some(variant), &test);
+        let source = std::fs::read_to_string(probe.join("src/lib.rs")).unwrap();
+        let lines: Vec<&str> = source.lines().collect();
+        let result = run_without_path(&probe, &["--json"]);
+        let report: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+        let mut pairs: Vec<(String, String)> = report["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| {
+                let line = d["line"].as_u64().unwrap() as usize;
+                let module = lines[..line]
+                    .iter()
+                    .rev()
+                    .find_map(|text| text.strip_prefix("mod "))
+                    .unwrap()
+                    .trim_end_matches(" {")
+                    .to_owned();
+                (module, d["key"].as_str().unwrap().to_owned())
+            })
+            .collect();
+        pairs.sort();
+        pairs
+    };
+    let in_order = keys_by_module("modules_in_order");
+    assert_eq!(in_order.len(), 2, "{in_order:#?}");
+    assert_eq!(in_order, keys_by_module("modules_swapped"));
+}
+
+#[test]
+fn a_decorated_test_method_key_names_its_class() {
+    assert_eq!(
+        hollow_keys("patched_hollow"),
+        ["probe_python/test_send.py::Sending::test_send_without_checking"]
+    );
+}
+
+#[test]
+fn clock_and_hollow_test_coexist_in_cli_and_sarif() {
+    let workspace = workspace("hollow_test", None, "clock-and-hollow-test");
+    write(
+        &workspace,
+        "tests/clock.rs",
+        "#[test]\nfn waits() { std::thread::sleep(std::time::Duration::from_millis(1)); }\n",
+    );
+    let help = run(&workspace, &["--help"]);
+    for lint in ["time-in-test", "hollow-test"] {
+        assert!(help.stdout.contains(lint));
+    }
+    let result = run(&workspace, &["--sarif"]);
+    assert_eq!(result.code, Some(1), "{}", result.stderr);
+    let json: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+    let rules = json["runs"][0]["tool"]["driver"]["rules"]
+        .as_array()
+        .unwrap();
+    let results = json["runs"][0]["results"].as_array().unwrap();
+    for lint in ["time-in-test", "hollow-test"] {
+        assert!(rules.iter().any(|rule| rule["id"] == lint));
+        assert!(results.iter().any(|result| result["ruleId"] == lint));
+    }
+    let allow = workspace.join("both.allow");
+    let allow = allow.to_str().unwrap();
+    assert_eq!(run(&workspace, &["--update-allow", allow]).code, Some(0));
+    assert_eq!(run(&workspace, &["--allow", allow]).code, Some(0));
+}

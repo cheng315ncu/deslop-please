@@ -8,6 +8,7 @@ mod boolean_trap;
 mod clocks;
 mod cycles;
 mod feature_envy;
+mod hollow_test;
 mod layout;
 mod leaks;
 mod pass_through_chain;
@@ -39,6 +40,7 @@ pub enum Lint {
     PassThroughChain,
     BooleanTrap,
     FeatureEnvy,
+    HollowTest,
 }
 
 impl Lint {
@@ -54,6 +56,7 @@ impl Lint {
             Lint::PassThroughChain => "pass-through-chain",
             Lint::BooleanTrap => "boolean-trap",
             Lint::FeatureEnvy => "feature-envy",
+            Lint::HollowTest => "hollow-test",
         }
     }
 
@@ -69,6 +72,7 @@ impl Lint {
             "pass-through-chain" => Some(Lint::PassThroughChain),
             "boolean-trap" => Some(Lint::BooleanTrap),
             "feature-envy" => Some(Lint::FeatureEnvy),
+            "hollow-test" => Some(Lint::HollowTest),
             _ => None,
         }
     }
@@ -95,6 +99,7 @@ pub struct Diagnostic {
 /// found, at a size a reader takes in at once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Picture {
+    None,
     /// Members that know each other in a circle, from its cheapest tie: each
     /// step's member knows the next step's, and the last step's the first's.
     /// `rest` says what of the whole the circle leaves out.
@@ -155,6 +160,7 @@ pub fn check(model: &Model, scope: Option<NodeId>) -> Vec<Diagnostic> {
     diagnostics.extend(pass_through_chain::check(model, scope));
     diagnostics.extend(boolean_trap::check(model, scope));
     diagnostics.extend(feature_envy::check(model, scope));
+    diagnostics.extend(hollow_test::check(model, scope));
     diagnostics.sort_by(|a, b| (a.lint, &a.key, &a.location).cmp(&(b.lint, &b.key, &b.location)));
     diagnostics
 }

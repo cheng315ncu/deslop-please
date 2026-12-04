@@ -2,6 +2,7 @@
 
 mod boolean_trap;
 pub mod go;
+mod hollow_test;
 pub mod python;
 pub mod rust;
 pub mod typescript;

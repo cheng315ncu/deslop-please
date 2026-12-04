@@ -1,4 +1,4 @@
 #[test]
 fn reaches_in() {
-    let _ = lib::inner::Hidden;
+    assert_eq!(std::mem::size_of_val(&lib::inner::Hidden), 0);
 }

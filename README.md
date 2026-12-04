@@ -107,6 +107,10 @@ for example `export(path, ExportOptions { overwrite: true, ..Default::default() 
 
 A function that adds together four distinct measurements from another module and uses none of its own module's items may belong with those measurements. The rule requires at least four distinct items from that target and two thirds of the function's distinct uses to point there. Repeated uses of one member count once.
 
+### hollow-test
+
+A test should check behavior it actually exercises. For example, calling `total(3)` and asserting `true` passes even if `total` returns the wrong value. Assert the result instead, as in `assert_eq!(total(3), 4)`. Recognized test assertions may also check a production error or a mock that production code uses.
+
 ## License
 
 MIT

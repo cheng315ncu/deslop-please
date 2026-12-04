@@ -258,6 +258,14 @@ pub struct Model {
     pub wrappers: HashMap<ItemId, Wrapper>,
     /// Every call in test code that waits on the real clock or reads it.
     pub clock_uses: Vec<ClockUse>,
+    pub hollow_test_sites: Vec<(FileId, NodeId, CodeSite)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CodeSite {
+    pub key: String,
+    pub line: u32,
+    pub reason: &'static str,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
