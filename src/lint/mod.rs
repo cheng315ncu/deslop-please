@@ -4,23 +4,29 @@
 //! `long-file` read how the files are laid out; `time-in-test` reads which
 //! tests use the real clock.
 
+#[path = "data_flow/boolean_trap.rs"]
 mod boolean_trap;
 mod clocks;
 mod cycles;
+#[path = "data_flow/feature_envy.rs"]
 mod feature_envy;
 mod hollow_test;
+#[path = "data_flow/junk_drawer.rs"]
 mod junk_drawer;
 mod layout;
 mod leaks;
 mod parrot_comment;
 mod pass_through_chain;
 mod shallow;
+#[path = "error_handling/silent_fallback.rs"]
 mod silent_fallback;
 mod speculative_abstraction;
 mod structural_clone;
+#[path = "error_handling/swallowed_error.rs"]
 mod swallowed_error;
 mod tangles;
 mod thin_wrapper;
+#[path = "data_flow/tramp_data.rs"]
 mod tramp_data;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};

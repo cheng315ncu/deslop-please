@@ -297,46 +297,6 @@ impl<'a, 't> Extractor<'a, 't> {
         self.syntax.text(node)
     }
 
-    fn push_decl(
-        &mut self,
-        line: Option<u32>,
-        name: String,
-        kind: ItemKind,
-        parent: Option<LocalDeclId>,
-    ) -> LocalDeclId {
-        let id = LocalDeclId(
-            u32::try_from(self.summary.decls.len()).expect("fewer than 2^32 declarations"),
-        );
-        self.summary.decls.push(ItemDecl {
-            line,
-            local_id: id,
-            scope: ModuleScope::FileRoot,
-            name,
-            kind,
-            parent_decl: parent,
-            impl_target: None,
-            impl_trait: None,
-            contract: None,
-            contract_public: false,
-            bases: Vec::new(),
-            type_params: Vec::new(),
-            abstract_method: false,
-            is_exported: false,
-            is_default_export: false,
-            trait_impl: false,
-            takes_self: false,
-            self_is_shared_ref: false,
-            holds_nothing: false,
-            is_test: self.file.is_test,
-            clock_paused: false,
-            type_annotation: None,
-            signature: None,
-            making: None,
-            body_summary: None,
-        });
-        id
-    }
-
     fn decl_mut(&mut self, id: LocalDeclId) -> &mut ItemDecl {
         &mut self.summary.decls[id.0 as usize]
     }
@@ -431,7 +391,9 @@ impl<'a, 't> Extractor<'a, 't> {
         };
         let name = self.text(name).to_owned();
         let public = !name.starts_with('_');
-        let id = self.push_decl(Some(node_line(node)), name, ItemKind::Type, None);
+        let id = self
+            .summary
+            .push_decl(Some(node_line(node)), name, ItemKind::Type, None);
         let bases: Vec<_> = node
             .child_by_field_name("superclasses")
             .into_iter()
@@ -527,7 +489,9 @@ impl<'a, 't> Extractor<'a, 't> {
                 .first()
                 .is_some_and(|param| param.name == "self");
         let visible = parent.is_none() || !name.starts_with('_');
-        let id = self.push_decl(Some(node_line(node)), name, ItemKind::Function, parent);
+        let id = self
+            .summary
+            .push_decl(Some(node_line(node)), name, ItemKind::Function, parent);
         let decl = self.decl_mut(id);
         decl.is_exported = visible;
         decl.takes_self = takes_self;
@@ -559,8 +523,12 @@ impl<'a, 't> Extractor<'a, 't> {
                 let name = self.text(left).to_owned();
                 match holder.map(|id| (id, self.summary.decls[id.0 as usize].kind)) {
                     None => {
-                        let id =
-                            self.push_decl(Some(node_line(node)), name, ItemKind::Constant, None);
+                        let id = self.summary.push_decl(
+                            Some(node_line(node)),
+                            name,
+                            ItemKind::Constant,
+                            None,
+                        );
                         let decl = self.decl_mut(id);
                         decl.is_exported = true;
                         decl.type_annotation = ty;
@@ -698,7 +666,7 @@ impl<'a, 't> Extractor<'a, 't> {
             }
             return existing;
         }
-        let id = self.push_decl(
+        let id = self.summary.push_decl(
             value.map(node_line),
             name.clone(),
             ItemKind::Field,

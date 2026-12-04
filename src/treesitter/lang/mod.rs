@@ -7,8 +7,10 @@ mod parameter_flow;
 mod parrot_comment;
 pub mod python;
 pub mod rust;
+#[path = "error_handling/silent_fallback.rs"]
 mod silent_fallback;
 mod structural_clone;
+#[path = "error_handling/swallowed_error.rs"]
 mod swallowed_error;
 pub mod typescript;
 
@@ -277,3 +279,9 @@ mod tests {
         }
     }
 }
+
+#[path = "error_handling/sites.rs"]
+mod error_sites;
+
+#[path = "error_handling/go.rs"]
+mod error_go;

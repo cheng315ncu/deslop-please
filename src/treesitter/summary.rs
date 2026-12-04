@@ -77,6 +77,47 @@ impl HollowTests {
     }
 }
 
+impl FileSummary {
+    pub fn push_decl(
+        &mut self,
+        line: Option<u32>,
+        name: String,
+        kind: ItemKind,
+        parent: Option<LocalDeclId>,
+    ) -> LocalDeclId {
+        let id =
+            LocalDeclId(u32::try_from(self.decls.len()).expect("fewer than 2^32 declarations"));
+        self.decls.push(ItemDecl {
+            line,
+            local_id: id,
+            scope: ModuleScope::FileRoot,
+            name,
+            kind,
+            parent_decl: parent,
+            impl_target: None,
+            impl_trait: None,
+            contract: None,
+            contract_public: false,
+            bases: Vec::new(),
+            type_params: Vec::new(),
+            abstract_method: false,
+            is_exported: false,
+            is_default_export: false,
+            trait_impl: false,
+            takes_self: false,
+            self_is_shared_ref: false,
+            holds_nothing: false,
+            is_test: self.is_test,
+            clock_paused: false,
+            type_annotation: None,
+            signature: None,
+            making: None,
+            body_summary: None,
+        });
+        id
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct RawImport {
     pub scope: ModuleScope,

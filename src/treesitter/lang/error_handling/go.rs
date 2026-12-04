@@ -1,12 +1,8 @@
 use std::collections::HashMap;
-
 use tree_sitter::Node;
-
-use super::{Finding, children, literal, returned, text};
-
 type CallResults<'a> = HashMap<&'a str, Vec<bool>>;
 
-fn declared_results<'a>(nodes: &[Node<'_>], source: &'a str) -> CallResults<'a> {
+pub(super) fn declared_results<'a>(nodes: &[Node<'_>], source: &'a str) -> CallResults<'a> {
     nodes
         .iter()
         .filter_map(|node| {
@@ -37,7 +33,12 @@ fn declared_results<'a>(nodes: &[Node<'_>], source: &'a str) -> CallResults<'a> 
         .collect()
 }
 
-fn result<'a>(node: Node<'_>, known: &'a CallResults<'_>, source: &str) -> &'a [bool] {
+pub(super) fn result<'a>(
+    node: Node<'_>,
+    known: &'a CallResults<'_>,
+    source: &str,
+    include_fmt: bool,
+) -> &'a [bool] {
     if node.kind() != "call_expression" {
         return &[];
     }
@@ -47,7 +48,8 @@ fn result<'a>(node: Node<'_>, known: &'a CallResults<'_>, source: &str) -> &'a [
     match text(callee, source) {
         "strconv.Atoi" | "strconv.ParseInt" | "strconv.ParseUint" | "strconv.ParseFloat"
         | "strconv.ParseBool" | "os.ReadFile" | "os.Open" | "os.Create" | "os.Stat"
-        | "io.ReadAll" | "fmt.Fprintf" | "fmt.Fprintln" | "fmt.Fprint" => &[false, true],
+        | "io.ReadAll" => &[false, true],
+        "fmt.Fprintf" | "fmt.Fprintln" | "fmt.Fprint" if include_fmt => &[false, true],
         "os.WriteFile" | "os.Remove" | "os.RemoveAll" | "os.Mkdir" | "os.MkdirAll"
         | "os.Rename" | "json.Unmarshal" | "errors.New" | "fmt.Errorf" => &[true],
         name => known
@@ -61,7 +63,12 @@ fn result<'a>(node: Node<'_>, known: &'a CallResults<'_>, source: &str) -> &'a [
     }
 }
 
-fn assignments<'a>(node: Node<'a>, known: &CallResults<'_>, source: &str) -> Vec<(Node<'a>, bool)> {
+pub(super) fn assignments<'a>(
+    node: Node<'a>,
+    known: &CallResults<'_>,
+    source: &str,
+    include_fmt: bool,
+) -> Vec<(Node<'a>, bool)> {
     if !matches!(
         node.kind(),
         "short_var_declaration" | "assignment_statement"
@@ -77,7 +84,7 @@ fn assignments<'a>(node: Node<'a>, known: &CallResults<'_>, source: &str) -> Vec
     let lhs = children(left);
     let rhs = children(right);
     if let [call] = rhs.as_slice() {
-        let positions = result(*call, known, source);
+        let positions = result(*call, known, source, include_fmt);
         if positions.len() == lhs.len() {
             return lhs.into_iter().zip(positions.iter().copied()).collect();
         }
@@ -85,7 +92,12 @@ fn assignments<'a>(node: Node<'a>, known: &CallResults<'_>, source: &str) -> Vec
     lhs.into_iter().map(|name| (name, false)).collect()
 }
 
-fn error_guard<'a>(node: Node<'a>, known: &CallResults<'_>, source: &str) -> Option<Node<'a>> {
+pub(super) fn error_guard<'a>(
+    node: Node<'a>,
+    known: &CallResults<'_>,
+    source: &str,
+    include_fmt: bool,
+) -> Option<Node<'a>> {
     let condition = node.child_by_field_name("condition")?;
     let op = condition.child_by_field_name("operator")?;
     if text(op, source) != "!=" {
@@ -99,7 +111,7 @@ fn error_guard<'a>(node: Node<'a>, known: &CallResults<'_>, source: &str) -> Opt
         _ => return None,
     };
     let lookup = |stmt| {
-        assignments(stmt, known, source)
+        assignments(stmt, known, source, include_fmt)
             .into_iter()
             .find_map(|(name, error)| (text(name, source) == variable).then_some(error))
     };
@@ -142,41 +154,13 @@ fn error_guard<'a>(node: Node<'a>, known: &CallResults<'_>, source: &str) -> Opt
     node.child_by_field_name("consequence")
 }
 
-/// Whether the function around `node` returns nothing but an error.
-fn only_returns_error(node: Node<'_>, source: &str) -> bool {
-    let mut parent = node.parent();
-    while let Some(outer) = parent {
-        if matches!(
-            outer.kind(),
-            "function_declaration" | "method_declaration" | "func_literal"
-        ) {
-            return outer
-                .child_by_field_name("result")
-                .is_some_and(|result| text(result, source) == "error");
-        }
-        parent = outer.parent();
-    }
-    false
+fn children(node: Node<'_>) -> Vec<Node<'_>> {
+    let mut cursor = node.walk();
+    node.named_children(&mut cursor)
+        .filter(|node| !node.is_extra())
+        .collect()
 }
 
-pub(super) fn find<'a>(nodes: &[Node<'a>], source: &str) -> Vec<Finding<'a>> {
-    let known = declared_results(nodes, source);
-    nodes
-        .iter()
-        .filter_map(|&node| {
-            if node.kind() != "if_statement" {
-                return None;
-            }
-            let body = error_guard(node, &known, source)?;
-            if only_returns_error(node, source) {
-                // The literal is the error result itself, not substituted data.
-                return None;
-            }
-            literal(returned(body)?).then_some((
-                node,
-                "fallback",
-                "An error branch substitutes a default value",
-            ))
-        })
-        .collect()
+fn text<'s>(node: Node<'_>, source: &'s str) -> &'s str {
+    node.utf8_text(source.as_bytes()).unwrap_or_default()
 }

@@ -188,6 +188,55 @@ mod tests {
     use crate::lint::Step;
 
     #[test]
+    fn complete_inventory_has_distinct_ids_and_matching_result_indices() {
+        let expected = [
+            "module-cycle",
+            "tangle",
+            "field-leak",
+            "shallow-module",
+            "wide-directory",
+            "long-file",
+            "time-in-test",
+            "pass-through-chain",
+            "boolean-trap",
+            "feature-envy",
+            "hollow-test",
+            "junk-drawer",
+            "parrot-comment",
+            "silent-fallback",
+            "speculative-abstraction",
+            "structural-clone",
+            "swallowed-error",
+            "thin-wrapper",
+            "tramp-data",
+        ];
+        let diagnostics: Vec<_> = ALL_LINTS
+            .iter()
+            .map(|&lint| Diagnostic {
+                lint,
+                key: lint.name().into(),
+                message: "test".into(),
+                location: None,
+                notes: vec![],
+                picture: Picture::None,
+            })
+            .collect();
+        let value: Value = serde_json::from_str(&render(&diagnostics)).unwrap();
+        let rules = value["runs"][0]["tool"]["driver"]["rules"]
+            .as_array()
+            .unwrap();
+        let results = value["runs"][0]["results"].as_array().unwrap();
+        assert_eq!(rules.len(), expected.len());
+        assert_eq!(results.len(), expected.len());
+        for (index, name) in expected.iter().enumerate() {
+            assert_eq!(rules[index]["id"], *name);
+            assert_eq!(results[index]["ruleId"], *name);
+            assert_eq!(results[index]["ruleIndex"], index);
+            assert_eq!(Lint::parse(name), Some(ALL_LINTS[index]));
+        }
+    }
+
+    #[test]
     fn artifact_paths_are_relative_uris() {
         for (file, expected) in [
             ("src/plain.rs", "src/plain.rs"),
